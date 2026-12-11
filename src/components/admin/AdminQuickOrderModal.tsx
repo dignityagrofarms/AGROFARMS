@@ -1,6 +1,7 @@
+import { getCatalog } from "@/lib/offering.functions";
 import React, { useState, useMemo, useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Plus,
   Trash2,
@@ -17,7 +18,7 @@ import {
 } from "lucide-react";
 import { createOrder, MIN_ORDER_SUBTOTAL, type AdminRole } from "@/lib/orders.functions";
 import { getPreorderSettings } from "@/lib/preorders.functions";
-import { PRODUCTS } from "@/lib/products";
+import type { Product } from "@/lib/products";
 import { NumberField } from "@/components/ui/number-field";
 
 const OWERRI_TOWNS = [
@@ -60,13 +61,32 @@ interface AdminQuickOrderModalProps {
   onOrderCreated?: () => void;
 }
 
-export function AdminQuickOrderModal({
+export function AdminQuickOrderModal(props: AdminQuickOrderModalProps) {
+  const catalog = useQuery({
+    queryKey: ["offering-catalog"],
+    queryFn: () => getCatalog(),
+    enabled: props.open,
+  });
+  if (!props.open) return null;
+  if (!catalog.data)
+    return (
+      <div role="dialog" className="fixed inset-0 z-50 grid place-content-center bg-white">
+        {catalog.error?.message ?? "Loading offerings…"}{" "}
+        <button onClick={props.onClose}>Close</button>
+      </div>
+    );
+  return <QuickOrderForm {...props} catalog={catalog.data} />;
+}
+
+function QuickOrderForm({
+  catalog,
   open,
   onClose,
   role,
   username,
   onOrderCreated,
-}: AdminQuickOrderModalProps) {
+}: AdminQuickOrderModalProps & { catalog: Product[] }) {
+  const client = useQueryClient();
   const createOrderFn = useServerFn(createOrder);
   const getPreorderSettingsFn = useServerFn(getPreorderSettings);
 
@@ -92,10 +112,10 @@ export function AdminQuickOrderModal({
   const [notes, setNotes] = useState("");
   const [lines, setLines] = useState<OrderLineDraft[]>([
     {
-      productId: PRODUCTS[0]!.id,
+      productId: catalog[0]!.id,
       optionIdx: Math.max(
         0,
-        PRODUCTS[0]!.options.findIndex((o) => !o.soldOut),
+        catalog[0]!.options.findIndex((o) => !o.soldOut),
       ),
       qty: 1,
     },
@@ -111,7 +131,7 @@ export function AdminQuickOrderModal({
 
   const computedItems = useMemo(() => {
     return lines.map((line) => {
-      const product = PRODUCTS.find((p) => p.id === line.productId) || PRODUCTS[0]!;
+      const product = catalog.find((p) => p.id === line.productId) || catalog[0]!;
       const option = product.options[Math.min(line.optionIdx, product.options.length - 1)] || product.options[0]!;
       const qty = Math.max(1, line.qty);
       return {
@@ -121,7 +141,7 @@ export function AdminQuickOrderModal({
         lineTotal: option.price * qty,
       };
     });
-  }, [lines]);
+  }, [lines, catalog]);
 
   const subtotal = useMemo(
     () => computedItems.reduce((sum, item) => sum + item.lineTotal, 0),
@@ -136,7 +156,7 @@ export function AdminQuickOrderModal({
   if (!open) return null;
 
   const addLine = () => {
-    const defaultProd = PRODUCTS[0]!;
+    const defaultProd = catalog[0]!;
     const firstAvailableIdx = Math.max(
       0,
       defaultProd.options.findIndex((o) => !o.soldOut),
@@ -153,7 +173,7 @@ export function AdminQuickOrderModal({
         if (idx !== index) return item;
         const next = { ...item, ...patch };
         if (patch.productId && patch.productId !== item.productId) {
-          const prod = PRODUCTS.find((p) => p.id === patch.productId) || PRODUCTS[0]!;
+          const prod = catalog.find((p) => p.id === patch.productId) || catalog[0]!;
           next.optionIdx = Math.max(
             0,
             prod.options.findIndex((o) => !o.soldOut),
@@ -179,10 +199,10 @@ export function AdminQuickOrderModal({
     setPreorderDate("");
     setLines([
       {
-        productId: PRODUCTS[0]!.id,
+        productId: catalog[0]!.id,
         optionIdx: Math.max(
           0,
-          PRODUCTS[0]!.options.findIndex((o) => !o.soldOut),
+          catalog[0]!.options.findIndex((o) => !o.soldOut),
         ),
         qty: 1,
       },
@@ -244,7 +264,12 @@ export function AdminQuickOrderModal({
           address: fullAddress,
           deliveryZone: zone,
           items: computedItems.map((ci) => ({
-            product: mode === "preorder" ? `PRE-ORDER · ${ci.product.name}` : ci.product.name,
+            productId: ci.product.id,
+            optionId: ci.option.id,
+            product:
+              mode === "preorder"
+                ? `PRE-ORDER · ${ci.option.displayName ?? ci.product.name}`
+                : (ci.option.displayName ?? ci.product.name),
             option: preorderLabel ? `${ci.option.label} · ${preorderLabel}` : ci.option.label,
             qty: ci.qty,
             unitPrice: ci.option.price,
@@ -273,6 +298,10 @@ export function AdminQuickOrderModal({
         } catch {
           // ignore JSON parse error
         }
+      }
+      if (msg.startsWith("The offering changed")) {
+        await client.invalidateQueries({ queryKey: ["offering-catalog"] });
+        msg = "The offering changed. Review the updated price and submit again.";
       }
       setErrorMsg(msg);
     } finally {
@@ -493,7 +522,7 @@ export function AdminQuickOrderModal({
 
                 <div className="space-y-2.5">
                   {lines.map((line, index) => {
-                    const prod = PRODUCTS.find((p) => p.id === line.productId) || PRODUCTS[0]!;
+                    const prod = catalog.find((p) => p.id === line.productId) || catalog[0]!;
                     return (
                       <div
                         key={index}
@@ -508,7 +537,7 @@ export function AdminQuickOrderModal({
                             onChange={(e) => updateLine(index, { productId: e.target.value })}
                             className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 font-semibold text-[#0F3D24]"
                           >
-                            {PRODUCTS.map((p) => (
+                            {catalog.map((p) => (
                               <option key={p.id} value={p.id}>
                                 {p.name}
                               </option>
@@ -526,8 +555,8 @@ export function AdminQuickOrderModal({
                             className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 font-semibold text-[#0F3D24]"
                           >
                             {prod.options.map((opt, idx) => (
-                              <option key={opt.label} value={idx}>
-                                {opt.label}
+                              <option key={opt.id} value={idx}>
+                                {opt.displayName ?? opt.label}
                                 {role === "owner" ? ` — ${naira(opt.price)}` : ""}
                                 {opt.soldOut ? " (Marked Sold Out)" : ""}
                               </option>

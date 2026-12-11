@@ -1,3 +1,4 @@
+import { LeadWhatsAppQueue, type Recipient } from "./LeadWhatsAppQueue";
 import React, { useState } from "react";
 import {
   MessageSquare,
@@ -13,6 +14,7 @@ import {
 export type ReminderTargetType = "lead" | "preorder" | "order" | "general";
 
 export interface ReminderModalProps {
+  leadQueue?: { recipients: Recipient[]; template: string; passcode: string };
   isOpen: boolean;
   onClose: () => void;
   targetType: ReminderTargetType;
@@ -27,7 +29,13 @@ export interface ReminderModalProps {
   notes?: string;
 }
 
-export function ReminderModal({
+export function ReminderModal(props: ReminderModalProps) {
+  if (props.isOpen && props.leadQueue)
+    return <LeadWhatsAppQueue {...props.leadQueue} onClose={props.onClose} />;
+  return <StandardReminderModal {...props} />;
+}
+
+function StandardReminderModal({
   isOpen,
   onClose,
   targetType,

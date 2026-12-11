@@ -1,5 +1,6 @@
+import { getCatalog } from "@/lib/offering.functions";
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
@@ -21,10 +22,11 @@ import {
   validateVoucher,
 } from "@/lib/orders.functions";
 import { getPreorderSettings } from "@/lib/preorders.functions";
-import { PRODUCTS } from "@/lib/products";
+import { decemberOffering } from "@/lib/products";
 import { DecemberPreorderForm } from "@/components/DecemberPreorderForm";
 
 export const Route = createFileRoute("/order")({
+  loader: () => getCatalog(),
   head: () => ({
     meta: [
       { title: "Checkout & Place Order | Dignity Agro Farms" },
@@ -79,8 +81,17 @@ const OUTSIDE_TOWN = "Somewhere else (outside Owerri town)";
 const naira = (n: number) => "\u20a6" + n.toLocaleString("en-NG");
 
 function OrderPage() {
-  const [productId, setProductId] = useState(PRODUCTS[0].id);
-  const [optionIdx, setOptionIdx] = useState(0);
+  const router = useRouter();
+  const liveCatalog = Route.useLoaderData();
+  const [placedCatalog, setPlacedCatalog] = useState<typeof liveCatalog | null>(null);
+  const catalog = placedCatalog ?? liveCatalog;
+  const [productId, setProductId] = useState(catalog[0].id);
+  const [optionIdx, setOptionIdx] = useState(
+    Math.max(
+      0,
+      catalog[0].options.findIndex((o) => !o.soldOut),
+    ),
+  );
   const [qty, setQty] = useState(1);
   const [town, setTown] = useState(OWERRI_TOWNS[0]!);
   const zone: "owerri" | "outside" = town === OUTSIDE_TOWN ? "outside" : "owerri";
@@ -122,7 +133,7 @@ function OrderPage() {
     }
   }, [preorderActive, mode]);
 
-  const product = useMemo(() => PRODUCTS.find((p) => p.id === productId)!, [productId]);
+  const product = useMemo(() => catalog.find((p) => p.id === productId)!, [catalog, productId]);
   const option = product.options[Math.min(optionIdx, product.options.length - 1)];
   const subtotal = option.price * Math.max(1, qty);
   const delivery = zone === "owerri" ? 0 : 1000;
@@ -180,7 +191,12 @@ function OrderPage() {
           deliveryZone: zone,
           items: [
             {
-              product: mode === "preorder" ? `PRE-ORDER · ${product.name}` : product.name,
+              productId: product.id,
+              optionId: option.id,
+              product:
+                mode === "preorder"
+                  ? `PRE-ORDER · ${option.displayName ?? product.name}`
+                  : (option.displayName ?? product.name),
               option: preorderLabel ? `${option.label} · ${preorderLabel}` : option.label,
               qty,
               unitPrice: option.price,
@@ -193,6 +209,7 @@ function OrderPage() {
           notes: [preorderLabel, form.notes].filter(Boolean).join(" · ") || null,
         },
       });
+      setPlacedCatalog(catalog);
       setOrderCode(res.orderCode);
       setTrackCode(res.trackCode);
       setSent(true);
@@ -207,6 +224,12 @@ function OrderPage() {
         } catch {
           /* ignore parse error */
         }
+      }
+      if (msg.startsWith("The offering changed")) {
+        await router.invalidate();
+        setVoucherDiscount(0);
+        setAppliedVoucherCode("");
+        msg = "The offering changed. Review the updated price and submit again.";
       }
       setErrorMsg(msg);
     } finally {
@@ -278,7 +301,10 @@ function OrderPage() {
       deliveryZone: zone,
       items: [
         {
-          product: mode === "preorder" ? `PRE-ORDER · ${product.name}` : product.name,
+          product:
+            mode === "preorder"
+              ? `PRE-ORDER · ${option.displayName ?? product.name}`
+              : (option.displayName ?? product.name),
           option: preorderLabel ? `${option.label} · ${preorderLabel}` : option.label,
           qty,
         },
@@ -450,6 +476,7 @@ function OrderPage() {
                     </Link>
                     <button
                       onClick={() => {
+                        setPlacedCatalog(null);
                         setSent(false);
                         setOrderCode(null);
                         setTrackCode(null);
@@ -530,7 +557,10 @@ function OrderPage() {
 
               {mode === "december" ? (
                 <div className="-mx-6 sm:-mx-8">
-                  <DecemberPreorderForm onStateChange={setDecState} />
+                  <DecemberPreorderForm
+                    offering={decemberOffering(catalog)}
+                    onStateChange={setDecState}
+                  />
                 </div>
               ) : (
                 <form onSubmit={submit} className="space-y-6">
@@ -560,7 +590,7 @@ function OrderPage() {
                       1. Choose a product
                     </div>
                     <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-                      {PRODUCTS.map((p) => {
+                      {catalog.map((p) => {
                         const imgSrc = p.image.startsWith("http")
                           ? new URL(p.image).pathname
                           : p.image;
@@ -618,7 +648,8 @@ function OrderPage() {
                                   : "border border-[#0F3D24]/15 bg-white text-[#0F3D24] hover:border-[#3F8F3F]"
                             }`}
                           >
-                            {o.label} · {naira(o.price)} {o.soldOut && "(Sold out)"}
+                            {o.displayName ?? o.label} · {naira(o.price)}{" "}
+                            {o.soldOut && "(Sold out)"}
                           </button>
                         );
                       })}
@@ -810,12 +841,12 @@ function OrderPage() {
                 <Row label="Subtotal" value={naira(decState.totalAmount || 0)} />
                 <Row label="Location" value={decState.zone || "Select an area"} />
                 {decState.reservationType === "slot_reserved" && (
-                  <Row label="Reservation Fee" value={`₦3,500 × ${decState.qty || 0}`} />
+                  <Row label="Reservation Fee" value={naira(decState.depositAmount)} />
                 )}
               </>
             ) : (
               <>
-                <Row label="Product" value={product.name} />
+                <Row label="Product" value={option.displayName ?? product.name} />
                 <Row
                   label="Type"
                   value={

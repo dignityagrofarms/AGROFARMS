@@ -232,7 +232,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      record_lead_activity: {
+        Args: { activity_id: string; target_id: string; channel: string; summary: string; body: string; actor: string; mark_contacted: boolean }
+        Returns: undefined
+      }
     }
     Enums: {
       order_status:

@@ -1,3 +1,5 @@
+import { decemberOffering } from "@/lib/products";
+import { getCatalog } from "@/lib/offering.functions";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -6,23 +8,22 @@ import { ArrowRight } from "lucide-react";
 import { getPreorderSettings } from "@/lib/preorders.functions";
 
 export const Route = createFileRoute("/december-preorder")({
+  loader: () => getCatalog(),
   head: () => ({
     meta: [
       { title: "December Pre-Order Sales · Dignity Agro Farms" },
       { name: "description", content: "Preorder your Christmas chicken now with Dignity Agro Farms." },
       { property: "og:title", content: "December Pre-Order Sales · Dignity Agro Farms" },
-      { property: "og:image", content: "https://dignityagrofarms.com/assets/december-flyer.png" },
+      { property: "og:image", content: "https://dignityagrofarms.com/assets/live-broiler.jpg" },
       { property: "og:url", content: "https://dignityagrofarms.com/december-preorder" },
     ],
-    links: [
-      { rel: "canonical", href: "/december-preorder" },
-      { rel: "preload", as: "image", href: "/assets/december-flyer.png" }
-    ],
+    links: [{ rel: "canonical", href: "/december-preorder" }],
   }),
   component: FlyerLandingPage,
 });
 
 function FlyerLandingPage() {
+  const offering = decemberOffering(Route.useLoaderData());
   const navigate = useNavigate();
   const getPreorderSettingsFn = useServerFn(getPreorderSettings);
   const preorderSettingsQuery = useQuery({
@@ -70,29 +71,13 @@ function FlyerLandingPage() {
     <SiteLayout>
       <div className="bg-white min-h-[calc(100vh-80px)] py-12">
         <div className="mx-auto max-w-3xl px-4 text-center sm:px-6 lg:px-8">
-
-          <div className="relative mx-auto overflow-hidden rounded-3xl shadow-2xl ring-4 ring-[#3F8F3F]/30 bg-[#3F8F3F]/10 max-w-lg mb-8">
-            <img
-              src="/assets/december-flyer.png"
-              alt="December Pre-order Flyer"
-              fetchPriority="high"
-              loading="eager"
-              className="block w-full h-auto"
-              onError={(e) => {
-                // Fallback text if they haven't uploaded it yet
-                const target = e.target as HTMLImageElement;
-                target.style.display = 'none';
-                target.parentElement!.innerHTML = `
-                  <div class="flex h-full flex-col items-center justify-center p-8 text-white">
-                    <p class="mb-4 text-xl font-bold">Image not found</p>
-                    <p class="text-sm opacity-70">Please upload your flyer to <br/><code>public/assets/december-flyer.png</code></p>
-                  </div>
-                `;
-              }}
-            />
-          </div>
-
-          <h1 className="mb-4 text-3xl font-bold text-[#0F3D24] sm:text-4xl font-display">You Can Preorder Your Christmas Chicken Now</h1>
+          <img
+            src="/assets/live-broiler.jpg"
+            alt="Live broiler chicken"
+            className="mx-auto mb-8 w-full max-w-lg rounded-3xl"
+          />
+          <h1 className="mb-4 text-3xl font-bold text-[#0F3D24]">{offering.label}</h1>
+          <p className="mb-4 text-xl">₦{offering.price.toLocaleString("en-NG")} per bird</p>
           <p className="mb-8 text-lg text-[#0F3D24]/80">Pay small small, secure your slots, and enjoy free delivery within Owerri Municipal.</p>
 
           <button

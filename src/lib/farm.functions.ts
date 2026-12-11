@@ -492,28 +492,6 @@ export function extractBirdsSoldFromText(
   return 0;
 }
 
-function countOrderItemBirds(item: any): number {
-  const title = String(item?.product || "");
-  const option = String(item?.option || "");
-  if (/egg|consult/i.test(title) || !/broiler|chicken|bird|dressed|live|layer|hen/i.test(title)) {
-    return 0;
-  }
-  const qty = Math.max(0, Number(item?.qty || 0));
-  if (!qty) return 0;
-  const optMatch = option.match(/\b(\d+)\s*(?:birds?|chickens?|pcs)\b/i);
-  const mult = optMatch ? Math.max(1, parseInt(optMatch[1], 10)) : 1;
-  return Math.round(qty * mult);
-}
-
-function isBirdPreorderProduct(product?: string | null): boolean {
-  const title = String(product || "");
-  return (
-    Boolean(title) &&
-    !/egg|consult/i.test(title) &&
-    /broiler|chicken|bird|dressed|live|layer|hen/i.test(title)
-  );
-}
-
 async function computeBatchLivestockStats(
   supabaseAdmin: any,
   batchIds: string[],
@@ -1815,7 +1793,8 @@ export const adminListLeads = createServerFn({ method: "POST" })
 
     return (rows || []).map((r: any) => {
       const comms = activitiesByLead[r.id] || [];
-      const lastContactedAt = comms.length > 0 ? comms[0].createdAt : null;
+      const contacts = comms.filter((activity) => activity.messageSummary !== "Opened WhatsApp");
+      const lastContactedAt = contacts[0]?.createdAt ?? null;
 
       return {
         id: r.id,
@@ -1831,7 +1810,7 @@ export const adminListLeads = createServerFn({ method: "POST" })
         followUpDate: r.follow_up_date ?? null,
         communications: comms,
         lastContactedAt,
-        totalMessagesCount: comms.length,
+        totalMessagesCount: contacts.length,
         createdAt: r.created_at,
         updatedAt: r.updated_at,
       };
@@ -1843,6 +1822,7 @@ export const adminLogLeadCommunication = createServerFn({ method: "POST" })
     z
       .object({
         passcode: z.string(),
+        activityId: z.string().uuid().optional(),
         leadId: z.string().uuid(),
         activityType: z.string().default("WhatsApp Message"),
         messageSummary: z.string().min(1),
@@ -1856,29 +1836,17 @@ export const adminLogLeadCommunication = createServerFn({ method: "POST" })
     await checkPasscode(data.passcode);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    try {
-      await supabaseAdmin.from("crm_lead_activities").insert({
-        lead_id: data.leadId,
-        activity_type: data.activityType,
-        message_summary: data.messageSummary,
-        content: data.content || null,
-        sent_by: data.sentBy || "Admin",
-      });
-
-      if (data.updateStatusToContacted) {
-        await supabaseAdmin
-          .from("crm_leads")
-          .update({
-            status: "Contacted",
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", data.leadId)
-          .eq("status", "New Lead");
-      }
-    } catch (err) {
-      console.error("Failed to log lead communication:", err);
-    }
-
+    const { requestActor } = await import("./request-actor.server");
+    const { error } = await supabaseAdmin.rpc("record_lead_activity", {
+      activity_id: data.activityId ?? crypto.randomUUID(),
+      target_id: data.leadId,
+      channel: data.activityType,
+      summary: data.messageSummary,
+      body: data.content ?? "",
+      actor: requestActor()?.username ?? "Admin",
+      mark_contacted: data.updateStatusToContacted,
+    });
+    if (error) throw new Error("Could not record lead activity: " + error.message);
     return { success: true };
   });
 
@@ -1929,15 +1897,18 @@ export const adminEnsureLeadAndLogComm = createServerFn({ method: "POST" })
         leadId = newLead.id;
       }
 
-      await supabaseAdmin.from("crm_lead_activities").insert({
+      const { error: logError } = await supabaseAdmin.from("crm_lead_activities").insert({
         lead_id: leadId,
         activity_type: data.activityType,
         message_summary: data.messageSummary,
         content: data.content || null,
         sent_by: data.sentBy || "Admin",
       });
+      if (logError) throw new Error(logError.message);
     } catch (e) {
-      console.warn("Client follow-up log warning:", e);
+      throw new Error(
+        "Could not record client follow-up: " + (e instanceof Error ? e.message : String(e)),
+      );
     }
 
     return { success: true, leadId };

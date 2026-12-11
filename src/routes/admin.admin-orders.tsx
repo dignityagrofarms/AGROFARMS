@@ -134,6 +134,7 @@ import { ComplaintsDashboardPanel } from "@/components/admin/ComplaintsDashboard
 import { HrManagementPanel } from "@/components/admin/HrManagementPanel";
 import { PreorderFinancialChart } from "@/components/admin/PreorderFinancialChart";
 import { AdminLoginView } from "@/components/admin/AdminLoginView";
+import { OfferingEditor } from "@/components/admin/OfferingEditor";
 import { AdminQuickOrderModal } from "@/components/admin/AdminQuickOrderModal";
 import { PartnersManagementPanel } from "@/components/admin/PartnersManagementPanel";
 import { SpecialContactsPanel } from "@/components/admin/SpecialContactsPanel";
@@ -1846,6 +1847,7 @@ function AdminOrders() {
                 <>
                   {activeTab === "orders" ? (
                     <>
+                      {role === "owner" && <OfferingEditor passcode={passcode} />}
                       <ReportsPanel
                         orders={scoped}
                         batches={batchesQuery.data || []}

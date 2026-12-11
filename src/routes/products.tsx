@@ -1,12 +1,12 @@
+import { getCatalog } from "@/lib/offering.functions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Drumstick, Scale, Home, PhoneCall, Egg, Feather, GraduationCap, CalendarClock } from "lucide-react";
 import { SiteLayout } from "@/components/site/Layout";
-import { PRODUCTS } from "@/lib/products";
+import type { Product } from "@/lib/products";
 
 // Auto-generate JSON-LD schema from the shared products catalog.
-// When you change a price or name in src/lib/products.ts, this schema updates automatically.
-function buildProductSchema() {
-  const itemListElement = PRODUCTS.map((p, idx) => ({
+function buildProductSchema(catalog: Product[]) {
+  const itemListElement = catalog.map((p, idx) => ({
     "@type": "ListItem",
     "position": idx + 1,
     "item": {
@@ -21,11 +21,11 @@ function buildProductSchema() {
       },
       "offers": p.options.map((opt) => ({
         "@type": "Offer",
-        "name": opt.label,
-        "price": opt.price,
-        "priceCurrency": "NGN",
-        "availability": "https://schema.org/InStock",
-        "seller": {
+        name: opt.displayName ?? opt.label,
+        price: opt.price,
+        priceCurrency: "NGN",
+        availability: opt.soldOut ? "https://schema.org/OutOfStock" : "https://schema.org/InStock",
+        seller: {
           "@type": "Organization",
           "name": "Dignity Agro Farms Limited"
         },
@@ -41,15 +41,17 @@ function buildProductSchema() {
   return {
     "@context": "https://schema.org",
     "@type": "ItemList",
-    "name": "Dignity Agro Farms Products & Prices",
-    "description": "Live broiler chickens, dressed chicken, fresh eggs and poultry consultancy in Owerri, Nigeria.",
-    "url": "https://dignityagrofarms.com/products",
-    "numberOfItems": PRODUCTS.length,
-    "itemListElement": itemListElement,
+    name: "Dignity Agro Farms Products & Prices",
+    description:
+      "Live broiler chickens, dressed chicken, fresh eggs and poultry consultancy in Owerri, Nigeria.",
+    url: "https://dignityagrofarms.com/products",
+    numberOfItems: catalog.length,
+    itemListElement: itemListElement,
   };
 }
 
 export const Route = createFileRoute("/products")({
+  loader: () => getCatalog(),
   head: () => ({
     meta: [
       { title: "Products & Prices · Live Broilers, Dressed Chicken & Eggs | Dignity Agro Farms" },
@@ -88,14 +90,15 @@ const ICONS: Record<string, React.ElementType> = {
 };
 
 function ProductsPage() {
-  const productSchema = buildProductSchema();
+  const catalog = Route.useLoaderData();
+  const productSchema = buildProductSchema(catalog);
 
   return (
     <SiteLayout>
       {/* Auto-generated JSON-LD Product Schema from shared products catalog */}
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema).replace(/</g, "\\u003c") }}
       />
 
       <section className="bg-[#0F3D24] py-20 text-white">
@@ -138,9 +141,8 @@ function ProductsPage() {
           </div>
         </div>
 
-        {/* Product cards auto-generated from PRODUCTS catalog */}
         <div className="grid gap-8 grid-cols-1 md:grid-cols-2">
-          {PRODUCTS.map((product) => {
+          {catalog.map((product) => {
             const lowestPrice = Math.min(...product.options.map((o) => o.price));
             const imgSrc = product.image.startsWith("http")
               ? new URL(product.image).pathname
@@ -177,14 +179,14 @@ function ProductsPage() {
                     <div className="mt-2.5 flex flex-wrap gap-2">
                       {product.options.map((opt) => (
                         <span
-                          key={opt.label}
+                          key={opt.id}
                           className={`rounded-full px-3 py-1 text-xs font-semibold ${
                             opt.soldOut
                               ? "bg-slate-100 text-slate-400 line-through"
                               : "bg-[#3F8F3F]/10 text-[#0F3D24]"
                           }`}
                         >
-                          {opt.label} — {naira(opt.price)}
+                          {opt.displayName ?? opt.label} — {naira(opt.price)}
                           {opt.soldOut && (
                             <span className="ml-1 text-[10px] font-normal text-rose-500 no-underline">
                               (Sold out)

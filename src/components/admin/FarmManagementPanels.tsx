@@ -1,3 +1,5 @@
+import { personalizeFollowUp, whatsappDigits } from "@/lib/lead-follow-up";
+import { getFollowUp, saveFollowUp } from "@/lib/offering.functions";
 import { BatchMultiInvestorModal } from "./BatchMultiInvestorModal";
 import { adminListPartners } from "@/lib/partners.functions";
 import { adminReceiptReport } from "@/lib/report.functions";
@@ -3348,9 +3350,43 @@ export function LeadCrmPanel({ passcode, role = "owner" }: { passcode: string; r
   const queryClient = useQueryClient();
   const [showLeadModal, setShowLeadModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
-  const [reminderTarget, setReminderTarget] = useState<{ name: string; phone: string } | null>(
-    null,
-  );
+  const [queue, setQueue] = useState<CrmLead[]>([]);
+  const [selected, setSelected] = useState<CrmLead[]>([]);
+  const [editedTemplate, setEditedTemplate] = useState<string | null>(null);
+  const template = useQuery({
+    queryKey: ["crm-default", passcode],
+    queryFn: () => getFollowUp({ data: { passcode } }),
+  });
+  const saveTemplate = useMutation({
+    mutationFn: () => saveFollowUp({ data: { passcode, value: editedTemplate! } }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["crm-default", passcode] });
+      setEditedTemplate(null);
+      setFeedback("Default follow-up saved.");
+    },
+  });
+  function selectLead(lead: CrmLead) {
+    const checked = selected.some((l) => l.id === lead.id);
+    return (
+      <label className="flex items-center gap-2 text-xs">
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={
+            !checked &&
+            (selected.length >= 4 ||
+              selected.some((row) => whatsappDigits(row.phone) === whatsappDigits(lead.phone)))
+          }
+          onChange={() =>
+            setSelected((rows) =>
+              checked ? rows.filter((l) => l.id !== lead.id) : [...rows, lead],
+            )
+          }
+        />
+        Select for follow-up
+      </label>
+    );
+  }
   const [editingLead, setEditingLead] = useState<CrmLead | null>(null);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [sourceFilter, setSourceFilter] = useState<string>("all");
@@ -3361,9 +3397,9 @@ export function LeadCrmPanel({ passcode, role = "owner" }: { passcode: string; r
   const [commTargetLead, setCommTargetLead] = useState<CrmLead | null>(null);
   const [historyTargetLead, setHistoryTargetLead] = useState<CrmLead | null>(null);
   const [commForm, setCommForm] = useState({
-    activityType: "WhatsApp Message",
+    activityType: "SMS / Text",
     templateKey: "december_preorder",
-    messageSummary: "December Pre-Order Sales Promo",
+    messageSummary: "Customer follow-up",
     content: "",
   });
 
@@ -3523,6 +3559,16 @@ export function LeadCrmPanel({ passcode, role = "owner" }: { passcode: string; r
     return true;
   });
 
+  function openOtherChannels(lead: CrmLead) {
+    setCommTargetLead(lead);
+    setCommForm({
+      activityType: "SMS / Text",
+      templateKey: "custom",
+      messageSummary: "Customer follow-up",
+      content: personalizeFollowUp(template.data ?? "", lead.fullName),
+    });
+  }
+
   // Metrics
   const totalLeads = leads.length;
   const newLeads = leads.filter((l) => l.status === "New Lead").length;
@@ -3598,6 +3644,34 @@ export function LeadCrmPanel({ passcode, role = "owner" }: { passcode: string; r
         </div>
       )}
 
+      {template.error && <p role="alert">{template.error.message}</p>}
+      {role === "owner" && template.data && (
+        <details className="rounded-xl border bg-white p-4">
+          <summary className="cursor-pointer font-semibold">Default follow-up message</summary>
+          <textarea
+            aria-label="Default follow-up message"
+            rows={7}
+            maxLength={4000}
+            className="my-3 w-full rounded border p-2"
+            value={editedTemplate ?? template.data}
+            onChange={(e) => setEditedTemplate(e.target.value)}
+          />
+          <button
+            disabled={!editedTemplate?.trim() || saveTemplate.isPending}
+            onClick={() => saveTemplate.mutate()}
+          >
+            Save default
+          </button>
+          {saveTemplate.error && <p role="alert">{saveTemplate.error.message}</p>}
+        </details>
+      )}
+      <button
+        disabled={selected.length < 3 || !template.data}
+        className="rounded-xl bg-emerald-800 p-3 text-white disabled:opacity-50"
+        onClick={() => setQueue(selected)}
+      >
+        Preview follow-ups ({selected.length}/4)
+      </button>
       {/* Analytics KPI Row */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-[#0F3D24]/5">
@@ -3710,6 +3784,7 @@ export function LeadCrmPanel({ passcode, role = "owner" }: { passcode: string; r
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div>
+                    {selectLead(lead)}
                     <h3 className="font-bold text-base text-[#0F3D24]">{lead.fullName}</h3>
                     <span className="text-xs font-mono text-[#0F3D24]/70">{lead.phone}</span>
                   </div>
@@ -3771,19 +3846,18 @@ export function LeadCrmPanel({ passcode, role = "owner" }: { passcode: string; r
               {/* Action Buttons */}
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#0F3D24]/10 pt-3">
                 <button
+                  className="rounded-full bg-emerald-800 px-3 py-2 text-xs text-white"
+                  disabled={!template.data}
+                  onClick={() => setQueue([lead])}
+                >
+                  WhatsApp follow-up
+                </button>
+                <button
                   type="button"
-                  onClick={() => {
-                    setCommTargetLead(lead);
-                    setCommForm({
-                      activityType: "WhatsApp Message",
-                      templateKey: "december_preorder",
-                      messageSummary: "December Pre-Order Sales Promo",
-                      content: `Hi ${lead.fullName.split(" ")[0]}, December pre-orders for live broilers & dressed chicken at Dignity Agro Farms are officially open! Reserve your batch early to lock in farm prices. Visit dignityagrofarms.com/december-preorder`,
-                    });
-                  }}
+                  onClick={() => openOtherChannels(lead)}
                   className="inline-flex items-center gap-1.5 rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 transition shadow-xs"
                 >
-                  <MessageSquare size={13} /> Send & Log Message
+                  <MessageSquare size={13} /> Other channels
                 </button>
 
                 <div className="flex items-center gap-2">
@@ -3830,6 +3904,7 @@ export function LeadCrmPanel({ passcode, role = "owner" }: { passcode: string; r
               {filteredLeads.map((lead) => (
                 <tr key={lead.id} className="hover:bg-[#F7F5F0]/50 transition">
                   <td className="p-4">
+                    {selectLead(lead)}
                     <div className="font-bold text-sm text-[#0F3D24]">{lead.fullName}</div>
                     <div className="text-xs font-mono text-[#0F3D24]/70">{lead.phone}</div>
                     {lead.email && <div className="text-[11px] text-gray-500">{lead.email}</div>}
@@ -3869,13 +3944,15 @@ export function LeadCrmPanel({ passcode, role = "owner" }: { passcode: string; r
                     <div className="flex items-center justify-end gap-2">
                       <button
                         type="button"
-                        onClick={() =>
-                          setReminderTarget({ name: lead.fullName, phone: lead.phone })
-                        }
+                        onClick={() => setQueue([lead])}
                         className="rounded-full bg-emerald-50 p-2 text-emerald-800 hover:bg-emerald-100 transition"
-                        title="Send SMS / Reminder"
+                        disabled={!template.data}
+                        title="WhatsApp follow-up"
                       >
                         <MessageSquare size={14} />
+                      </button>
+                      <button type="button" onClick={() => openOtherChannels(lead)}>
+                        Other channels
                       </button>
                       <button
                         onClick={() => openEdit(lead)}
@@ -4067,16 +4144,16 @@ export function LeadCrmPanel({ passcode, role = "owner" }: { passcode: string; r
       />
 
       {/* SMS / WhatsApp Reminder Modal */}
-      {reminderTarget && (
+      {queue.length > 0 && template.data && (
         <ReminderModal
-          isOpen={Boolean(reminderTarget)}
-          onClose={() => setReminderTarget(null)}
+          isOpen
           targetType="lead"
-          recipientName={reminderTarget.name}
-          recipientPhone={reminderTarget.phone}
+          recipientName={queue[0].fullName}
+          recipientPhone={queue[0].phone}
+          leadQueue={{ recipients: queue, template: template.data, passcode }}
+          onClose={() => setQueue([])}
         />
       )}
-
       {/* Send & Log Communication Modal */}
       {commTargetLead && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -4108,7 +4185,6 @@ export function LeadCrmPanel({ passcode, role = "owner" }: { passcode: string; r
                   onChange={(e) => setCommForm({ ...commForm, activityType: e.target.value })}
                   className="w-full rounded-xl border border-[#0F3D24]/15 px-3.5 py-2 text-sm outline-none focus:border-[#3F8F3F]"
                 >
-                  <option value="WhatsApp Message">WhatsApp Message</option>
                   <option value="Phone Call">Phone Call</option>
                   <option value="SMS / Text">SMS / Text Message</option>
                   <option value="Email">Email</option>
@@ -4196,12 +4272,10 @@ export function LeadCrmPanel({ passcode, role = "owner" }: { passcode: string; r
               {(() => {
                 const contentText = commForm.content || commForm.messageSummary;
                 const text = encodeURIComponent(contentText);
-                const digits = commTargetLead.phone.replace(/\D+/g, "");
-                const formattedDigits = digits.startsWith("0") ? "234" + digits.slice(1) : digits;
 
                 let CtaIcon = MessageSquare;
-                let ctaText = "Send on WhatsApp & Log";
-                let actionUrl = `https://wa.me/${formattedDigits}?text=${text}`;
+                let ctaText = "Log record";
+                let actionUrl = "";
                 let target = "_blank";
 
                 if (commForm.activityType === "Phone Call") {
@@ -4273,9 +4347,7 @@ export function LeadCrmPanel({ passcode, role = "owner" }: { passcode: string; r
                 <div className="rounded-2xl bg-stone-50 p-8 text-center text-xs text-stone-500">
                   <MessageSquare size={32} className="mx-auto mb-2 text-stone-300" />
                   <p className="font-semibold text-stone-700">No message activity logged yet</p>
-                  <p className="mt-1">
-                    Use "Send & Log Message" to send WhatsApp promos or record follow-ups.
-                  </p>
+                  <p className="mt-1">Use WhatsApp follow-up to open a chat and confirm sending.</p>
                 </div>
               ) : (
                 historyTargetLead.communications.map((c) => (

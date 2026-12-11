@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { SiteLayout } from "@/components/site/Layout";
 import {
@@ -63,8 +63,6 @@ const NIGERIAN_STATES = [
   "Yobe",
   "Zamfara",
 ];
-
-const DECEMBER_PRODUCTS = [{ label: "Live Broiler Chicken (3kg and above)", price: 12250 }];
 
 const RESERVATION_OPTIONS: {
   type: ReservationType;
@@ -315,8 +313,18 @@ td{padding:10px 12px;border-bottom:1px solid #eee}
   );
 }
 
-export function DecemberPreorderForm({ onStateChange }: { onStateChange?: (state: any) => void }) {
+type ReservationOffering = ReturnType<typeof import("@/lib/products").decemberOffering>;
+
+export function DecemberPreorderForm({
+  offering: activeOffering,
+  onStateChange,
+}: {
+  offering: ReservationOffering;
+  onStateChange?: (state: any) => void;
+}) {
+  const [reservedOffering, setReservedOffering] = useState<ReservationOffering | null>(null);
   const navigate = useNavigate();
+  const router = useRouter();
   const createFn = useServerFn(createPreorder);
   const submitPaymentFn = useServerFn(submitPreorderPayment);
   const getByCodeFn = useServerFn(getPreorderByCode);
@@ -358,15 +366,16 @@ export function DecemberPreorderForm({ onStateChange }: { onStateChange?: (state
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [showPaymentHistory, setShowPaymentHistory] = useState(false);
 
-  const selectedProduct = DECEMBER_PRODUCTS.find((p) => p.label === form.product);
+  const offering = step === "success" && reservedOffering ? reservedOffering : activeOffering;
+  const selectedProduct = form.product === offering.label ? offering : undefined;
   const qty = Math.max(1, parseInt(form.qty) || 1);
   const unitPrice = selectedProduct?.price ?? 0;
   const totalAmount = unitPrice * qty;
   const parsedCustomDeposit = parseInt(customDeposit.replace(/[^0-9]/g, "")) || 0;
-  const minDeposit = SLOT_FEE * qty;
+  const minDeposit = Math.min(totalAmount, SLOT_FEE * qty);
   const depositAmount =
     reservationType === "slot_reserved"
-      ? Math.max(minDeposit, parsedCustomDeposit)
+      ? Math.min(totalAmount, Math.max(minDeposit, parsedCustomDeposit))
       : reservationType === "outright"
         ? totalAmount
         : 0;
@@ -374,12 +383,13 @@ export function DecemberPreorderForm({ onStateChange }: { onStateChange?: (state
   useEffect(() => {
     onStateChange?.({
       product: form.product,
+      zone: form.state,
       qty,
       totalAmount,
       depositAmount,
       reservationType,
     });
-  }, [form.product, qty, totalAmount, depositAmount, reservationType, onStateChange]);
+  }, [form.product, form.state, qty, totalAmount, depositAmount, reservationType, onStateChange]);
 
   const set =
     (k: keyof typeof form) =>
@@ -389,7 +399,7 @@ export function DecemberPreorderForm({ onStateChange }: { onStateChange?: (state
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!form.product) {
+    if (!selectedProduct) {
       setError("Please select a product.");
       return;
     }
@@ -406,6 +416,8 @@ export function DecemberPreorderForm({ onStateChange }: { onStateChange?: (state
           email: form.email || "",
           address: `${form.state} - ${form.address}`,
           product: form.product,
+          productId: offering.productId,
+          optionId: offering.optionId,
           quantity: qty,
           unitPrice,
           totalAmount,
@@ -414,6 +426,7 @@ export function DecemberPreorderForm({ onStateChange }: { onStateChange?: (state
           notes: form.notes || null,
         },
       });
+      setReservedOffering(offering);
       setCreatedCode(preorderCode);
       setStep("success");
     } catch (err) {
@@ -427,6 +440,11 @@ export function DecemberPreorderForm({ onStateChange }: { onStateChange?: (state
         } catch {
           /* ignore parse error */
         }
+      }
+      if (msg.startsWith("The offering changed")) {
+        await router.invalidate();
+        setForm((current) => ({ ...current, product: "" }));
+        msg = "The offering changed. Select it again to confirm the current price.";
       }
       setError(msg);
     } finally {
@@ -681,11 +699,9 @@ export function DecemberPreorderForm({ onStateChange }: { onStateChange?: (state
                     className="w-full rounded-xl border border-[#0F3D24]/15 px-4 py-3 text-sm outline-none focus:border-[#3F8F3F] bg-white"
                   >
                     <option value="">Select a product</option>
-                    {DECEMBER_PRODUCTS.map((p) => (
-                      <option key={p.label} value={p.label}>
-                        {p.label} — {naira(p.price)} each
-                      </option>
-                    ))}
+                    <option value={offering.label}>
+                      {offering.label} — {naira(offering.price)} each
+                    </option>
                   </select>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">

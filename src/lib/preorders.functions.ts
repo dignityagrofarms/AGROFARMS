@@ -230,6 +230,8 @@ export const adminUpdatePreorderSettings = createServerFn({ method: "POST" })
 // ─── Server Functions ─────────────────────────────────────────────────────────
 
 const createPreorderSchema = z.object({
+  productId: z.string(),
+  optionId: z.string(),
   customerName: z.string().trim().min(2).max(120),
   phone: z.string().trim().min(7).max(30),
   email: z.union([z.literal(""), z.string().trim().email()]).optional(),
@@ -252,16 +254,19 @@ export const createPreorder = createServerFn({ method: "POST" })
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // RECALCULATE PRICE ON BACKEND TO PREVENT SPOOFING
-    // Hardcode the December Products list here to ensure absolute truth
-    const DECEMBER_PRODUCTS = [{ label: "Live Broiler Chicken (3kg and above)", price: 12250 }];
-
-    const productDef = DECEMBER_PRODUCTS.find((p) => p.label === data.product);
-    if (!productDef) {
-      throw new Error(`Invalid product selected: ${data.product}`);
-    }
-
-    const trueUnitPrice = productDef.price;
+    const { getCatalog } = await import("./offering.functions");
+    const { decemberOffering } = await import("./products");
+    const active = decemberOffering(await getCatalog());
+    if (
+      data.productId !== active.productId ||
+      data.optionId !== active.optionId ||
+      data.product !== active.label ||
+      data.unitPrice !== active.price
+    )
+      throw new Error(
+        "The offering changed. Refresh to review the current name and price before reserving.",
+      );
+    const trueUnitPrice = active.price;
     const trueTotalAmount = trueUnitPrice * data.quantity;
 
     // For slot_reserved, the initial payment is ₦3,500 — submitted immediately
@@ -273,7 +278,9 @@ export const createPreorder = createServerFn({ method: "POST" })
       phone: data.phone,
       email: data.email ?? "",
       address: data.address,
-      product: data.product,
+      product_id: active.productId,
+      option_id: active.optionId,
+      product: active.label,
       quantity: data.quantity,
       unit_price: trueUnitPrice, // Safe
       total_amount: trueTotalAmount, // Safe

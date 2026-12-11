@@ -31,6 +31,8 @@ function safeCode(input: string): string {
 }
 
 const itemSchema = z.object({
+  productId: z.string().optional(),
+  optionId: z.string().optional(),
   product: z.string().min(1).max(200),
   option: z.string().min(1).max(200),
   qty: z.number().int().min(1).max(500),
@@ -139,27 +141,42 @@ export const createOrder = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => createOrderSchema.parse(data))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { PRODUCTS } = await import("@/lib/products");
+    const { getCatalog } = await import("./offering.functions");
+    const catalog = await getCatalog();
 
     // RECALCULATE SUBTOTAL FROM TRUE BACKEND PRICES
     let trueSubtotal = 0;
     const validatedItems = data.items.map((item) => {
       // Find base product name (strip out "PRE-ORDER · " prefix if present)
       const baseProductName = item.product.replace(/^PRE-ORDER · /, "");
-      const product = PRODUCTS.find((p) => p.name === baseProductName);
-      if (!product) throw new Error(`Product "${baseProductName}" not found on the server.`);
-
-      // Find option (strip out preorder date suffixes)
-      const optionMatch = product.options.find((o) => item.option.startsWith(o.label));
-      if (!optionMatch)
-        throw new Error(`Option "${item.option}" not found for ${baseProductName}.`);
-
+      const product = catalog.find((p) =>
+        item.productId ? p.id === item.productId : p.name === baseProductName,
+      );
+      const optionMatch = product?.options.find((o) =>
+        item.optionId
+          ? o.id === item.optionId
+          : item.option === o.label || item.option.startsWith(o.label + " · Pre-order for "),
+      );
+      if (!product || !optionMatch || optionMatch.soldOut)
+        throw new Error("This offering is unavailable. Refresh and select an available option.");
+      const label = optionMatch.displayName ?? product.name;
+      const scheduled = item.product === "PRE-ORDER · " + label;
+      if (item.unitPrice !== optionMatch.price || (!scheduled && item.product !== label))
+        throw new Error(
+          "The offering changed. Refresh to review the current name and price before submitting.",
+        );
+      const suffix =
+        scheduled && item.option.startsWith(optionMatch.label + " · Pre-order for ")
+          ? item.option.slice(optionMatch.label.length)
+          : "";
       const truePrice = optionMatch.price;
       trueSubtotal += truePrice * item.qty;
 
       return {
-        product: item.product,
-        option: item.option,
+        productId: product.id,
+        optionId: optionMatch.id,
+        product: scheduled ? "PRE-ORDER · " + label : label,
+        option: optionMatch.label + suffix,
         qty: item.qty,
         unitPrice: truePrice, // Overwrite with true backend price
       };
