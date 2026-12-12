@@ -1,5 +1,6 @@
 import { stableAdminCredential, isSessionDenied } from "@/lib/admin-session";
 import { getFinancialAccess } from "@/lib/financial-access.functions";
+import { InventoryPanel } from "@/components/admin/InventoryPanel";
 import { OperationalWorkspace } from "@/components/admin/OperationalWorkspace";
 import { StaffClockInGate } from "@/components/admin/StaffClockInGate";
 import React, { useEffect, useState, useRef } from "react";
@@ -414,6 +415,7 @@ function AdminOrders() {
   const [showQuickOrderModal, setShowQuickOrderModal] = useState(false);
   const [activeTab, setActiveTab] = useState<
     | "orders"
+    | "inventory"
     | "financials"
     | "activities"
     | "approvals"
@@ -1142,6 +1144,8 @@ function AdminOrders() {
               </h3>
             )}
             <ul className="space-y-1">
+              <li><button aria-label="Inventory" title="Inventory" className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium ${activeTab === "inventory" ? "bg-[#3F8F3F]/20 text-white" : "text-white/70 hover:bg-white/5"}`}
+                onClick={() => { setActiveTab("inventory"); setIsMobileMenuOpen(false); }}><Layers size={18} />{!isSidebarCollapsed && "Inventory"}</button></li>
               <li>
                 <button
                   onClick={() => {
@@ -1958,6 +1962,8 @@ function AdminOrders() {
                         })()}
                       </div>
                     </>
+                  ) : activeTab === "inventory" ? (
+                    <InventoryPanel passcode={passcode} role={role} />
                   ) : activeTab === "financials" ? (
                     <BatchFinancialsPanel
                       passcode={passcode}

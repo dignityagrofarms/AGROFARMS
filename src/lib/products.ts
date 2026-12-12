@@ -1,4 +1,4 @@
-// Base catalog and stable IDs. Published offering overrides are stored in app_settings.
+// Bundled rollout fallback. The SQL catalog uses the same product and option IDs.
 export type ProductOption = {
   id: string;
   displayName?: string;
@@ -6,6 +6,7 @@ export type ProductOption = {
   price: number;
   qtyLabel?: string;
   soldOut?: boolean;
+  available?: number | null;
 };
 
 export type Product = {
@@ -86,5 +87,47 @@ export function decemberOffering(catalog: Product[]) {
     optionId: option.id,
     label: option.displayName ?? product.name + " · " + option.label,
     price: option.price,
+    available: option.soldOut ? 0 : (option.available ?? null),
   };
+}
+
+// Validate the versioned catalog before checkout uses it for prices and inventory IDs.
+export function readBaseCatalog(value: string | undefined): Product[] {
+  if (value === undefined) return PRODUCTS;
+  const stored: unknown = JSON.parse(value);
+  if (!Array.isArray(stored) || stored.length !== PRODUCTS.length)
+    throw new Error("The saved product catalog is incomplete.");
+  return PRODUCTS.map((base) => {
+    const row = stored.find((p) => p?.id === base.id);
+    if (
+      !row ||
+      ![row.name, row.unitLabel, row.description, row.image].every(
+        (v) => typeof v === "string" && v.trim(),
+      ) ||
+      !Array.isArray(row.options) ||
+      row.options.length !== base.options.length
+    )
+      throw new Error(`Invalid product definition for ${base.id}.`);
+    const options = base.options.map(({ id }) => {
+      const option = row.options.find((o: ProductOption | null) => o?.id === id);
+      if (
+        !option ||
+        typeof option.label !== "string" ||
+        !option.label.trim() ||
+        !Number.isSafeInteger(option.price) ||
+        option.price <= 0 ||
+        (option.soldOut !== undefined && typeof option.soldOut !== "boolean")
+      )
+        throw new Error(`Invalid product option for ${base.id}/${id}.`);
+      return { id, label: option.label, price: option.price, soldOut: option.soldOut ?? false };
+    });
+    return {
+      id: base.id,
+      name: row.name,
+      unitLabel: row.unitLabel,
+      description: row.description,
+      image: row.image,
+      options,
+    };
+  });
 }

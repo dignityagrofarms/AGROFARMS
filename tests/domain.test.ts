@@ -135,3 +135,17 @@ test("activity timestamps do not change authentication identity; credentials rem
   assert(!isSessionDenied(new Error("Login is temporarily unavailable.")));
   assert(isSessionDenied(new Error("This account is deactivated. Contact your Administrator.")));
 });
+
+test("the SQL seed preserves all storefront products, options and pre-inventory defaults", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const { PRODUCTS, readBaseCatalog } = await import("../src/lib/products.ts");
+  const migration = await readFile(new URL("../supabase/migrations/20261212091000_existing_product_catalog.sql", import.meta.url), "utf8");
+  const seed = migration.split("$catalog$")[1];
+  assert.deepEqual(JSON.parse(seed), PRODUCTS);
+  assert.equal(readBaseCatalog(undefined), PRODUCTS);
+  const edited = JSON.parse(seed);
+  edited[0].options[0].price = 6700;
+  assert.equal(readBaseCatalog(JSON.stringify(edited))[0].options[0].price, 6700);
+  edited[0].options.pop();
+  assert.throws(() => readBaseCatalog(JSON.stringify(edited)));
+});

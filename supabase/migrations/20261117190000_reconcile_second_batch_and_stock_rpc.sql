@@ -39,7 +39,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
    SELECT sum(quantity) sold
    FROM public.preorders
    WHERE batch_id = b.id
-     AND (delivery_status = 'delivered' OR (payment_status = 'approved' AND delivery_status NOT IN ('cancelled')))
+     AND (delivery_status = 'delivered' OR (payment_status::text = 'approved' AND delivery_status::text <> 'cancelled'))
      AND product ~* '(bird|broiler|chicken|hen|layer|cockerel)'
      AND product !~* '(egg|crate|manure)'
  ) p ON true

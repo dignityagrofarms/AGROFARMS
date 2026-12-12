@@ -496,7 +496,7 @@ async function computeBatchLivestockStats(
   supabaseAdmin: any,
   batchIds: string[],
 ): Promise<
-  Map<string, { totalMortality: number; totalBirdsSold: number; totalAdjustments: number }>
+  Map<string, { totalMortality: number; totalBirdsSold: number; liveBirds: number }>
 > {
   if (!batchIds.length) return new Map();
   const { data, error } = await supabaseAdmin.rpc("batch_stock_summary", { batch_ids: batchIds });
@@ -507,7 +507,7 @@ async function computeBatchLivestockStats(
       {
         totalMortality: Number(r.total_mortality),
         totalBirdsSold: Number(r.total_birds_sold),
-        totalAdjustments: Number(r.total_adjustments),
+        liveBirds: Number(r.live_birds),
       },
     ]),
   );
@@ -668,20 +668,14 @@ export const adminListBatches = createServerFn({ method: "POST" })
       const stats = statsMap.get(r.id) || {
         totalMortality: 0,
         totalBirdsSold: 0,
-        totalAdjustments: 0,
+        liveBirds: initial,
       };
-      const calculatedHeadcount = Math.max(
-        0,
-        initial - stats.totalMortality - stats.totalBirdsSold + stats.totalAdjustments,
-      );
-      const effectiveHeadcount = calculatedHeadcount;
-
       return {
         id: r.id,
         batchName: r.batch_name,
         batchType: r.batch_type,
         initialHeadcount: initial,
-        currentHeadcount: effectiveHeadcount,
+        currentHeadcount: stats.liveBirds,
         totalMortality: stats.totalMortality,
         totalBirdsSold: stats.totalBirdsSold,
         startDate: r.start_date,
@@ -1676,14 +1670,11 @@ export const adminGetBatchReport = createServerFn({ method: "POST" })
     const stats = statsMap.get(batch.id) || {
       totalMortality,
       totalBirdsSold: 0,
-      totalAdjustments: 0,
+      liveBirds: batch.currentHeadcount,
     };
     batch.totalMortality = totalMortality;
     batch.totalBirdsSold = stats.totalBirdsSold;
-    batch.currentHeadcount = Math.max(
-      0,
-      batch.initialHeadcount - totalMortality - stats.totalBirdsSold + stats.totalAdjustments,
-    );
+    batch.currentHeadcount = stats.liveBirds;
 
     return {
       batch,

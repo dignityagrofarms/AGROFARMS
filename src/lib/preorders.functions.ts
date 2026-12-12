@@ -264,6 +264,8 @@ export const createPreorder = createServerFn({ method: "POST" })
       throw new Error(
         "The flash sale changed. Refresh to review the current name and price before reserving.",
       );
+    if (active.available !== null && data.quantity > active.available)
+      throw new Error(`Only ${active.available} birds available for this flash sale.`);
     const trueUnitPrice = active.price;
     const trueTotalAmount = trueUnitPrice * data.quantity;
 

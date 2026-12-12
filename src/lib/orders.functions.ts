@@ -159,6 +159,8 @@ export const createOrder = createServerFn({ method: "POST" })
       );
       if (!product || !optionMatch || optionMatch.soldOut)
         throw new Error("This offering is unavailable. Refresh and select an available option.");
+      if (optionMatch.available !== null && item.qty > optionMatch.available)
+        throw new Error(`Only ${optionMatch.available} available for this selection.`);
       const label = optionMatch.displayName ?? product.name;
       const scheduled = item.product === "PRE-ORDER · " + label;
       if (item.unitPrice !== optionMatch.price || (!scheduled && item.product !== label))

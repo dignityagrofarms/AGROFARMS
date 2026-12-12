@@ -232,6 +232,19 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      catalog_inventory: {
+        Args: Record<string, never>
+        Returns: { live: number; dressed: number; eggs: number }[]
+      }
+      inventory_dashboard: { Args: Record<string, never>; Returns: Json }
+      record_live_bird_recount: {
+        Args: { recount_id: string; batch: string; expected: number; counted_birds: number; username: string }
+        Returns: undefined
+      }
+      record_inventory_movement: {
+        Args: { movement_id: string; batch: string; stock_item: string; stock_unit: string; delta: number; note: string; username: string }
+        Returns: undefined
+      }
       record_lead_activity: {
         Args: { activity_id: string; target_id: string; channel: string; summary: string; body: string; actor: string; mark_contacted: boolean }
         Returns: undefined

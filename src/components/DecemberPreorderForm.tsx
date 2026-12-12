@@ -643,7 +643,7 @@ export function DecemberPreorderForm({
                 </div>
                 <div>
                   <p className="font-semibold">{offering.label}</p>
-                  <p>{naira(offering.price)} per bird</p>
+                  <p>{naira(offering.price)} per bird{offering.available !== null && ` · ${offering.available} available`}</p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
@@ -654,7 +654,7 @@ export function DecemberPreorderForm({
                       required
                       type="number"
                       min="1"
-                      max="500"
+                      max={Math.min(500, offering.available ?? 500)}
                       value={form.qty}
                       onChange={set("qty")}
                       className="w-full rounded-xl border border-[#0F3D24]/15 px-4 py-3 text-sm outline-none focus:border-[#3F8F3F]"
@@ -785,7 +785,7 @@ export function DecemberPreorderForm({
 
               <button
                 type="submit"
-                disabled={submitting || !agreedTerms}
+                disabled={submitting || !agreedTerms || (offering.available !== null && qty > offering.available)}
                 className="mt-6 w-full rounded-full bg-[#0F3D24] px-5 py-3.5 text-sm font-semibold text-white hover:bg-[#134a2c] disabled:opacity-60 transition flex items-center justify-center gap-2"
               >
                 {submitting ? (

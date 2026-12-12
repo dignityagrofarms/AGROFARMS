@@ -143,6 +143,7 @@ function OrderPage() {
   const delivery = zone === "owerri" ? 0 : 1000;
   const total = subtotal + delivery - voucherDiscount;
   const belowMinimum = subtotal < MIN_ORDER_SUBTOTAL;
+  const exceedsStock = option.available !== null && qty > option.available;
   const isSoldOut = option.soldOut === true;
   // Calculate minPreorderDate safely for SSR
   const [minPreorderDate, setMinPreorderDate] = useState("");
@@ -669,6 +670,7 @@ function OrderPage() {
                   <div>
                     <div className="text-xs font-semibold uppercase tracking-wider text-[#3F8F3F]">
                       3. Quantity ({product.unitLabel})
+                      {option.available !== null && !isSoldOut && <span className="ml-2 font-normal normal-case">{option.available} available</span>}
                     </div>
                     <div className="mt-3 flex items-center gap-3 flex-nowrap">
                       <button
@@ -681,7 +683,7 @@ function OrderPage() {
                       <input
                         type="number"
                         min={1}
-                        max={200}
+                        max={Math.min(200, option.available ?? 200)}
                         value={qty}
                         onChange={(e) =>
                           setQty(Math.max(1, Math.min(200, parseInt(e.target.value || "1", 10))))
@@ -690,6 +692,7 @@ function OrderPage() {
                       />
                       <button
                         type="button"
+                        disabled={isSoldOut || qty >= Math.min(200, option.available ?? 200)}
                         onClick={() => setQty((q) => Math.min(200, q + 1))}
                         className="shrink-0 grid h-10 w-10 place-items-center rounded-full border border-[#0F3D24]/15 text-lg font-bold hover:bg-[#0F3D24] hover:text-white"
                       >
@@ -812,7 +815,7 @@ function OrderPage() {
                   )}
                   <button
                     type="submit"
-                    disabled={submitting || belowMinimum || isSoldOut}
+                    disabled={submitting || belowMinimum || isSoldOut || exceedsStock}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0F3D24] px-6 py-4 text-sm font-semibold text-white shadow-lg transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#134a2c] hover:shadow-[0_10px_20px_rgba(15,61,36,0.3)] disabled:transform-none disabled:opacity-60 disabled:shadow-none"
                   >
                     <ShoppingBag size={16} />{" "}
@@ -820,7 +823,7 @@ function OrderPage() {
                       ? "Sending..."
                       : isSoldOut
                         ? "Currently sold out"
-                        : `Place order · ${naira(total)}`}
+                        : exceedsStock ? `Only ${option.available} available` : `Place order · ${naira(total)}`}
                   </button>
                   <p className="mt-4 text-center text-xs text-[#0F3D24]/70">
                     By placing an order, you agree to our{" "}
