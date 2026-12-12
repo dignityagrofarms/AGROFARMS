@@ -4203,8 +4203,8 @@ export function LeadCrmPanel({ passcode, role = "owner" }: { passcode: string; r
                     let summary = "";
                     let content = "";
                     if (key === "december_preorder") {
-                      summary = "December Pre-Order Sales Promo";
-                      content = `Hi ${commTargetLead.fullName.split(" ")[0]}, December pre-orders for live broilers & dressed chicken at Dignity Agro Farms are officially open! Reserve your batch early to lock in farm prices. Visit dignityagrofarms.com/december-preorder`;
+                      summary = "Broiler Flash Sale";
+                      content = `Hi ${commTargetLead.fullName.split(" ")[0]}, Check out the broiler flash sale at Dignity Agro Farms. Reserve your batch early to lock in farm prices. Visit dignityagrofarms.com/flash-sale`;
                     } else if (key === "followup") {
                       summary = "General Sales Follow-up";
                       content = `Hi ${commTargetLead.fullName.split(" ")[0]}, checking in from Dignity Agro Farms regarding your poultry inquiry. We have fresh healthy stock available for dispatch. Let us know how we can serve you today!`;
@@ -4221,7 +4221,7 @@ export function LeadCrmPanel({ passcode, role = "owner" }: { passcode: string; r
                   }}
                   className="w-full rounded-xl border border-[#0F3D24]/15 px-3.5 py-2 text-sm outline-none focus:border-[#3F8F3F]"
                 >
-                  <option value="december_preorder">December Pre-Order Sales Promo</option>
+                  <option value="december_preorder">Broiler Flash Sale</option>
                   <option value="followup">General Sales Follow-up</option>
                   <option value="order_inquiry">Poultry Availability & Pricing</option>
                   <option value="custom">Custom Message</option>

@@ -33,7 +33,7 @@ function OrderPolicyPage() {
               <div>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Order Policy & Terms of Service</h1>
                 <p className="mt-1 text-sm text-[#F7F5F0]/80">
-                  Dignity Agro Farms · Official Guidelines for Standard Orders & December Pre-Orders
+                  Dignity Agro Farms · Official Guidelines for Standard Orders & Flash Sale Reservations
                 </p>
               </div>
             </div>
@@ -47,7 +47,7 @@ function OrderPolicyPage() {
             <div className="space-y-1 text-xs sm:text-sm text-amber-950">
               <h3 className="font-bold text-base text-amber-900">Important Pre-Order Notice</h3>
               <p>
-                By placing an order or reserving a December Christmas Pre-Order slot on Dignity Agro Farms, you agree to the policies outlined below. Please read these terms carefully prior to payment confirmation.
+                By placing an order or reserving birds in a flash sale on Dignity Agro Farms, you agree to the policies outlined below. Please read these terms carefully prior to payment confirmation.
               </p>
             </div>
           </div>
@@ -84,12 +84,12 @@ function OrderPolicyPage() {
                 <div className="rounded-2xl bg-amber-100 p-2.5 text-amber-900">
                   <FileText size={22} />
                 </div>
-                <h2 className="text-lg font-bold text-[#0F3D24]">2. December Christmas Pre-Orders Policy</h2>
+                <h2 className="text-lg font-bold text-[#0F3D24]">2. Flash Sale Reservations</h2>
               </div>
               <ul className="space-y-3 text-xs sm:text-sm text-[#0F3D24]/80 leading-relaxed">
                 <li className="flex items-start gap-2">
                   <CheckCircle2 size={16} className="text-[#3F8F3F] shrink-0 mt-0.5" />
-                  <span><strong>Fulfillment Window:</strong> All December Christmas pre-orders will be fulfilled strictly between <strong>December 1st and December 25th, 2026</strong> based on your selected preferred delivery date.</span>
+                  <span><strong>Fulfillment Window:</strong> Choose a preferred delivery date when reserving. The original December Christmas pre-orders have a fulfillment window between <strong>December 1st and December 25th, 2026</strong> based on your selected preferred delivery date.</span>
                 </li>
                 <li className="flex items-start gap-2">
                   <CheckCircle2 size={16} className="text-[#3F8F3F] shrink-0 mt-0.5" />

@@ -16,6 +16,7 @@ import { Route as AgreementWitnessRouteImport } from './routes/agreement-witness
 import { Route as BlogRouteImport } from './routes/blog'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as DecemberPreorderRouteImport } from './routes/december-preorder'
+import { Route as FlashSaleRouteImport } from './routes/flash-sale'
 import { Route as ForPartnersRouteImport } from './routes/for-partners'
 import { Route as OrderRouteImport } from './routes/order'
 import { Route as OrderPolicyRouteImport } from './routes/order-policy'
@@ -61,6 +62,11 @@ const ContactRoute = ContactRouteImport.update({
 const DecemberPreorderRoute = DecemberPreorderRouteImport.update({
   id: '/december-preorder',
   path: '/december-preorder',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const FlashSaleRoute = FlashSaleRouteImport.update({
+  id: '/flash-sale',
+  path: '/flash-sale',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForPartnersRoute = ForPartnersRouteImport.update({
@@ -127,6 +133,7 @@ export interface FileRoutesByFullPath {
   '/blog': typeof BlogRoute
   '/contact': typeof ContactRoute
   '/december-preorder': typeof DecemberPreorderRoute
+  '/flash-sale': typeof FlashSaleRoute
   '/for-partners': typeof ForPartnersRoute
   '/order': typeof OrderRoute
   '/order-policy': typeof OrderPolicyRoute
@@ -147,6 +154,7 @@ export interface FileRoutesByTo {
   '/blog': typeof BlogRoute
   '/contact': typeof ContactRoute
   '/december-preorder': typeof DecemberPreorderRoute
+  '/flash-sale': typeof FlashSaleRoute
   '/for-partners': typeof ForPartnersRoute
   '/order': typeof OrderRoute
   '/order-policy': typeof OrderPolicyRoute
@@ -168,6 +176,7 @@ export interface FileRoutesById {
   '/blog': typeof BlogRoute
   '/contact': typeof ContactRoute
   '/december-preorder': typeof DecemberPreorderRoute
+  '/flash-sale': typeof FlashSaleRoute
   '/for-partners': typeof ForPartnersRoute
   '/order': typeof OrderRoute
   '/order-policy': typeof OrderPolicyRoute
@@ -190,6 +199,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/contact'
     | '/december-preorder'
+    | '/flash-sale'
     | '/for-partners'
     | '/order'
     | '/order-policy'
@@ -210,6 +220,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/contact'
     | '/december-preorder'
+    | '/flash-sale'
     | '/for-partners'
     | '/order'
     | '/order-policy'
@@ -230,6 +241,7 @@ export interface FileRouteTypes {
     | '/blog'
     | '/contact'
     | '/december-preorder'
+    | '/flash-sale'
     | '/for-partners'
     | '/order'
     | '/order-policy'
@@ -251,6 +263,7 @@ export interface RootRouteChildren {
   BlogRoute: typeof BlogRoute
   ContactRoute: typeof ContactRoute
   DecemberPreorderRoute: typeof DecemberPreorderRoute
+  FlashSaleRoute: typeof FlashSaleRoute
   ForPartnersRoute: typeof ForPartnersRoute
   OrderRoute: typeof OrderRoute
   OrderPolicyRoute: typeof OrderPolicyRoute
@@ -313,6 +326,13 @@ declare module '@tanstack/react-router' {
       path: '/december-preorder'
       fullPath: '/december-preorder'
       preLoaderRoute: typeof DecemberPreorderRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/flash-sale': {
+      id: '/flash-sale'
+      path: '/flash-sale'
+      fullPath: '/flash-sale'
+      preLoaderRoute: typeof FlashSaleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/for-partners': {
@@ -403,6 +423,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlogRoute: BlogRoute,
   ContactRoute: ContactRoute,
   DecemberPreorderRoute: DecemberPreorderRoute,
+  FlashSaleRoute: FlashSaleRoute,
   ForPartnersRoute: ForPartnersRoute,
   OrderRoute: OrderRoute,
   OrderPolicyRoute: OrderPolicyRoute,

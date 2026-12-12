@@ -1,3 +1,4 @@
+import { offer } from "./offering.functions";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
@@ -146,12 +147,13 @@ const PREORDER_SETTINGS_KEY = "december_preorder_settings";
 export async function readPreorderSettingsFromDb(): Promise<PreorderSettings> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   try {
-    const { data: row } = await supabaseAdmin
+    const { data: row, error } = await supabaseAdmin
       .from("app_settings")
       .select("value")
       .eq("key", PREORDER_SETTINGS_KEY)
       .maybeSingle();
 
+    if (error) throw new Error(error.message);
     if (row?.value) {
       const parsed = JSON.parse(row.value) as {
         enabled?: boolean;
@@ -169,7 +171,7 @@ export async function readPreorderSettingsFromDb(): Promise<PreorderSettings> {
       };
     }
   } catch (err) {
-    console.warn("Could not read december_preorder_settings:", err);
+    throw new Error("Could not load flash sale settings.", { cause: err });
   }
   return {
     enabled: true,
@@ -190,6 +192,7 @@ export const adminUpdatePreorderSettings = createServerFn({ method: "POST" })
     z
       .object({
         passcode: z.string().min(1),
+        campaign: offer.optional(),
         enabled: z.boolean(),
         endDateTime: z.string().trim().optional().nullable(),
       })
@@ -207,14 +210,9 @@ export const adminUpdatePreorderSettings = createServerFn({ method: "POST" })
       updatedAt,
     };
 
-    const { error } = await supabaseAdmin.from("app_settings").upsert(
-      {
-        key: PREORDER_SETTINGS_KEY,
-        value: JSON.stringify(payload),
-        updated_at: updatedAt,
-      },
-      { onConflict: "key" },
-    );
+    const changes = [{key: PREORDER_SETTINGS_KEY, value: JSON.stringify(payload), updated_at: updatedAt}];
+    if (data.campaign) changes.push({key:"offering:live:3kg",value:JSON.stringify(data.campaign),updated_at:updatedAt});
+    const {error} = await supabaseAdmin.from("app_settings").upsert(changes,{onConflict:"key"});
 
     if (error) throw new Error(error.message);
 
@@ -250,7 +248,7 @@ export const createPreorder = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<{ preorderCode: string }> => {
     const settings = await readPreorderSettingsFromDb();
     if (!settings.isActive) {
-      throw new Error("December Pre-Order reservations have ended and are currently closed.");
+      throw new Error("The flash sale has ended.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
@@ -264,7 +262,7 @@ export const createPreorder = createServerFn({ method: "POST" })
       data.unitPrice !== active.price
     )
       throw new Error(
-        "The offering changed. Refresh to review the current name and price before reserving.",
+        "The flash sale changed. Refresh to review the current name and price before reserving.",
       );
     const trueUnitPrice = active.price;
     const trueTotalAmount = trueUnitPrice * data.quantity;

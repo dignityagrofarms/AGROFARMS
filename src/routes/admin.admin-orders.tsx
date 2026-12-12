@@ -97,8 +97,6 @@ import {
   adminDeletePreorder,
   adminCorrectPreorder,
   adminAssignPreorderBatch,
-  getPreorderSettings,
-  adminUpdatePreorderSettings,
   type Preorder,
   type PreorderPayment,
 } from "@/lib/preorders.functions";
@@ -134,7 +132,7 @@ import { ComplaintsDashboardPanel } from "@/components/admin/ComplaintsDashboard
 import { HrManagementPanel } from "@/components/admin/HrManagementPanel";
 import { PreorderFinancialChart } from "@/components/admin/PreorderFinancialChart";
 import { AdminLoginView } from "@/components/admin/AdminLoginView";
-import { OfferingEditor } from "@/components/admin/OfferingEditor";
+import { FlashSaleEditor } from "@/components/admin/FlashSaleEditor";
 import { AdminQuickOrderModal } from "@/components/admin/AdminQuickOrderModal";
 import { PartnersManagementPanel } from "@/components/admin/PartnersManagementPanel";
 import { SpecialContactsPanel } from "@/components/admin/SpecialContactsPanel";
@@ -1092,7 +1090,7 @@ function AdminOrders() {
                       className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium text-sm transition-all whitespace-nowrap ${activeTab === "december" ? "bg-[#3F8F3F]/20 text-white border border-[#3F8F3F]/30 shadow-[0_0_15px_rgba(63,143,63,0.15)]" : "text-white/70 hover:bg-white/5"}`}
                     >
                       <Gift size={18} className="shrink-0" />
-                      {!isSidebarCollapsed && <span>Dec Pre-Orders</span>}
+                      {!isSidebarCollapsed && <span>Flash Sale</span>}
                     </button>
                   </li>
                   <li>
@@ -1847,7 +1845,7 @@ function AdminOrders() {
                 <>
                   {activeTab === "orders" ? (
                     <>
-                      {role === "owner" && <OfferingEditor passcode={passcode} />}
+                      {role === "owner" && <button className="mb-3 rounded-full border px-4 py-2 text-sm font-semibold" onClick={() => setActiveTab("december")}>Manage flash sale</button>}
                       <ReportsPanel
                         orders={scoped}
                         batches={batchesQuery.data || []}
@@ -2762,7 +2760,7 @@ function ClientFollowUpModal({
       );
     } else if (templateKey === "holiday_promo") {
       setMessageText(
-        `Hi ${first}, Christmas & Holiday poultry pre-orders are currently active at Dignity Agro Farms! Reserve farm-fresh broilers and eggs early: https://dignityagrofarms.com/december-preorder`,
+        `Hi ${first}, Explore our broiler flash sale at Dignity Agro Farms! Reserve farm-fresh broilers and eggs early: https://dignityagrofarms.com/flash-sale`,
       );
     }
   }, [templateKey, client]);
@@ -2831,7 +2829,7 @@ function ClientFollowUpModal({
             >
               <option value="balance_reminder">Balance Payment & Pre-Order Reminder</option>
               <option value="delivery_check">Delivery Readiness & Location Check</option>
-              <option value="holiday_promo">Holiday Special & Christmas Pre-Order Promotion</option>
+              <option value="holiday_promo">Broiler Flash Sale</option>
               <option value="custom">Custom Message</option>
             </select>
           </div>
@@ -4828,63 +4826,6 @@ function DecemberPreorderPanel({ passcode }: { passcode: string }) {
   const updateDeliveryFn = useServerFn(adminUpdatePreorderDelivery);
   const addPaymentFn = useServerFn(adminAddPreorderPayment);
   const pendingPaymentsFn = useServerFn(adminListPendingPayments);
-  const getPreorderSettingsFn = useServerFn(getPreorderSettings);
-  const updatePreorderSettingsFn = useServerFn(adminUpdatePreorderSettings);
-
-  const preorderSettingsQuery = useQuery({
-    queryKey: ["preorder-settings"],
-    queryFn: () => getPreorderSettingsFn(),
-    refetchInterval: 30000,
-  });
-
-  const [settingsEnabled, setSettingsEnabled] = useState(true);
-  const [settingsEndDateTime, setSettingsEndDateTime] = useState("");
-  const [settingsInitialized, setSettingsInitialized] = useState(false);
-  const [savingSettings, setSavingSettings] = useState(false);
-  const [settingsMsg, setSettingsMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (preorderSettingsQuery.data && !settingsInitialized) {
-      setSettingsEnabled(preorderSettingsQuery.data.enabled);
-      if (preorderSettingsQuery.data.endDateTime) {
-        const dt = new Date(preorderSettingsQuery.data.endDateTime);
-        if (!Number.isNaN(dt.getTime())) {
-          const pad = (n: number) => String(n).padStart(2, "0");
-          const localIso = `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
-          setSettingsEndDateTime(localIso);
-        }
-      } else {
-        setSettingsEndDateTime("");
-      }
-      setSettingsInitialized(true);
-    }
-  }, [preorderSettingsQuery.data, settingsInitialized]);
-
-  const handleSavePreorderSettings = async (nextEnabled?: boolean, nextEndDt?: string) => {
-    const enabledVal = nextEnabled !== undefined ? nextEnabled : settingsEnabled;
-    const endRaw = nextEndDt !== undefined ? nextEndDt : settingsEndDateTime;
-    const isoEnd = endRaw ? new Date(endRaw).toISOString() : null;
-
-    setSavingSettings(true);
-    setSettingsMsg(null);
-    try {
-      await updatePreorderSettingsFn({
-        data: {
-          passcode,
-          enabled: enabledVal,
-          endDateTime: isoEnd,
-        },
-      });
-      await qc.invalidateQueries({ queryKey: ["preorder-settings"] });
-      setSettingsMsg("December Pre-Order settings saved.");
-      setTimeout(() => setSettingsMsg(null), 3500);
-    } catch (err: any) {
-      setSettingsMsg(err instanceof Error ? err.message : "Could not update settings.");
-    } finally {
-      setSavingSettings(false);
-    }
-  };
-
   const pendingQuery = useQuery({
     queryKey: ["admin-preorders-pending-payments", passcode],
     queryFn: () => pendingPaymentsFn({ data: { passcode } }),
@@ -4984,12 +4925,12 @@ function DecemberPreorderPanel({ passcode }: { passcode: string }) {
         <div className="flex items-center gap-2 text-[#3F8F3F]">
           <Gift size={18} />
           <span className="text-xs font-semibold uppercase tracking-widest">
-            December Pre-Orders Overview
+            Flash Sale
           </span>
         </div>
         <div>
           <h2 className="text-2xl font-extrabold text-[#0F3D24]">
-            December Holiday Pre-Orders Dashboard
+            Campaign orders
           </h2>
           <p className="mt-1 max-w-2xl text-xs text-[#0F3D24]/65">
             Track total reservations, amounts received, balance owed, and filter by customer chosen
@@ -4997,92 +4938,7 @@ function DecemberPreorderPanel({ passcode }: { passcode: string }) {
           </p>
         </div>
 
-        {/* Owner Campaign Settings Card */}
-        {role === "owner" && (
-          <div className="rounded-2xl border border-[#0F3D24]/15 bg-[#F7F5F0]/80 p-4 sm:p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-[#0F3D24]">
-                    December Pre-Order Campaign Settings (Owner Only)
-                  </span>
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${
-                      preorderSettingsQuery.data?.isActive !== false
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-rose-100 text-rose-800"
-                    }`}
-                  >
-                    {preorderSettingsQuery.data?.isActive !== false
-                      ? "🟢 Active on Public Site & Admin"
-                      : "🔴 Closed / Ended (Records Preserved)"}
-                  </span>
-                </div>
-                <p className="mt-1 text-[11px] text-[#0F3D24]/70">
-                  Control when December Pre-Orders close. When deactivated or once the end date &
-                  time passes, the public site banner and pre-order options are hidden automatically
-                  while all existing records remain intact here.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={savingSettings}
-                  onClick={() => {
-                    const next = !settingsEnabled;
-                    setSettingsEnabled(next);
-                    handleSavePreorderSettings(next, settingsEndDateTime);
-                  }}
-                  className={`rounded-full px-4 py-2 text-xs font-extrabold transition shadow-sm ${
-                    settingsEnabled
-                      ? "bg-rose-600 text-white hover:bg-rose-700"
-                      : "bg-[#3F8F3F] text-white hover:bg-[#347834]"
-                  } disabled:opacity-50`}
-                >
-                  {settingsEnabled ? "Deactivate Pre-Orders Now" : "Activate Pre-Orders"}
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-end gap-3 pt-2 border-t border-[#0F3D24]/10">
-              <div className="flex-1 min-w-[220px]">
-                <label className="block text-[11px] font-bold text-[#0F3D24] mb-1">
-                  Automatic End Date & Time (Optional)
-                </label>
-                <input
-                  type="datetime-local"
-                  value={settingsEndDateTime}
-                  onChange={(e) => setSettingsEndDateTime(e.target.value)}
-                  className="w-full rounded-xl border border-[#0F3D24]/20 bg-white px-3 py-2 text-xs font-semibold text-[#0F3D24] outline-none focus:border-[#3F8F3F]"
-                />
-              </div>
-              <button
-                type="button"
-                disabled={savingSettings}
-                onClick={() => handleSavePreorderSettings(settingsEnabled, settingsEndDateTime)}
-                className="rounded-xl bg-[#0F3D24] px-4 py-2 text-xs font-bold text-white hover:bg-[#165232] disabled:opacity-50 transition"
-              >
-                {savingSettings ? "Saving..." : "Save End Date & Time"}
-              </button>
-              {settingsEndDateTime && (
-                <button
-                  type="button"
-                  disabled={savingSettings}
-                  onClick={() => {
-                    setSettingsEndDateTime("");
-                    handleSavePreorderSettings(settingsEnabled, "");
-                  }}
-                  className="rounded-xl bg-white px-3 py-2 text-xs font-bold text-slate-600 ring-1 ring-slate-200 hover:bg-slate-100 disabled:opacity-50 transition"
-                >
-                  Clear End Date
-                </button>
-              )}
-              {settingsMsg && (
-                <span className="text-xs font-bold text-[#3F8F3F]">{settingsMsg}</span>
-              )}
-            </div>
-          </div>
-        )}
+        {query.data?.role === "owner" && <FlashSaleEditor passcode={passcode} />}
 
         {/* Financial & Operational Summary Cards */}
         <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
@@ -5517,7 +5373,7 @@ function PreorderRow({
     const status = overrides?.deliveryStatus ?? preorder.deliveryStatus;
     const digits = preorder.phone.replace(/\D+/g, "");
     const first = preorder.customerName.split(" ")[0];
-    let msg = `Hi ${first}, your December pre-order ${preorder.preorderCode} status update:\n`;
+    let msg = `Hi ${first}, your reservation ${preorder.preorderCode} status update:\n`;
     if (status === "delivered") {
       msg +=
         "Your order has been delivered! Thank you for choosing Dignity Agro Farms. Happy Holidays!";
@@ -5550,7 +5406,7 @@ function PreorderRow({
               {preorder.preorderCode}
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-900 ring-1 ring-amber-300">
-              🎄 December Pre-Order
+              Reservation
             </span>
             {preorder.batchName ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700">

@@ -736,7 +736,7 @@ function PreorderResult({ preorder }: { preorder: TrackedPreorder }) {
           <div className="flex items-center gap-2">
             <Leaf size={14} className="text-[#3F8F3F]" />
             <span className="text-xs font-semibold uppercase tracking-widest text-[#3F8F3F]">
-              December Pre-Order
+              Reservation
             </span>
           </div>
           <div className="font-mono text-2xl font-semibold text-[#0F3D24]">
@@ -854,8 +854,8 @@ function PreorderResult({ preorder }: { preorder: TrackedPreorder }) {
           </div>
           <p className="mt-3 text-xs text-white/60">
             After payment, go back to the{" "}
-            <a href="/order?mode=december" className="text-[#a8e6a8] underline">
-              December Pre-Order page
+            <a href="/order?mode=flash-sale" className="text-[#a8e6a8] underline">
+              Flash Sale page
             </a>{" "}
             to submit your payment reference.
           </p>
@@ -866,7 +866,7 @@ function PreorderResult({ preorder }: { preorder: TrackedPreorder }) {
         <div className="mt-4 flex items-center gap-3 rounded-2xl bg-teal-50 p-4 ring-1 ring-teal-200">
           <Home size={20} className="shrink-0 text-teal-700" />
           <p className="text-sm font-semibold text-teal-800">
-            Your December pre-order has been delivered. Enjoy your chicken! 🎄
+            Your reservation has been delivered. Enjoy your chicken!
           </p>
         </div>
       )}

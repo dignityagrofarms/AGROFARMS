@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { Menu, X } from "lucide-react";
@@ -10,7 +10,7 @@ const nav = [
   { to: "/", label: "Home" },
   { to: "/about", label: "About" },
   { to: "/products", label: "Products" },
-  { to: "/december-preorder", label: "Dec Pre-Orders" },
+  { to: "/flash-sale", label: "Flash Sale" },
   { to: "/for-partners", label: "For Partners" },
   { to: "/order", label: "Order Now" },
   { to: "/blog", label: "Blog" },
@@ -19,6 +19,7 @@ const nav = [
 ] as const;
 
 export function Header() {
+  const onOrderPage = useRouterState({ select: state => state.location.pathname.replace(/\/$/, "") === "/order" });
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -31,7 +32,7 @@ export function Header() {
     staleTime: 15000,
   });
   const preorderActive = preorderSettingsQuery.data ? preorderSettingsQuery.data.isActive : true;
-  const visibleNav = nav.filter((item) => preorderActive || item.to !== "/december-preorder");
+  const visibleNav = nav.filter((item) => preorderActive || item.to !== "/flash-sale");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -48,10 +49,10 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40">
-      {preorderActive && (
+      {preorderActive && !onOrderPage && (
         <div className="bg-[#3F8F3F] px-2 sm:px-4 py-2 text-center text-[11px] sm:text-xs font-medium text-white shadow-inner flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2">
-          <span>🎄 <strong>December Pre-Order Sales</strong> are now open!</span>
-          <Link to="/order" search={{ mode: "december" }} className="inline-block bg-white/20 hover:bg-white/30 text-white rounded-full px-3 py-1 text-[10px] sm:text-xs font-bold transition">
+          <span><strong>Broiler Flash Sale</strong> is open!</span>
+          <Link to="/order" search={{ mode: "flash-sale" }} className="inline-block bg-white/20 hover:bg-white/30 text-white rounded-full px-3 py-1 text-[10px] sm:text-xs font-bold transition">
             Learn More &rarr;
           </Link>
         </div>

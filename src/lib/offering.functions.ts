@@ -1,9 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { PRODUCTS } from "./products";
+import { PRODUCTS, decemberOffering } from "./products";
 import { checkOwner, checkPasscode } from "./orders.functions";
 
-const offer = z.object({
+export const offer = z.object({
   label: z
     .string()
     .trim()
@@ -24,6 +24,11 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async () => 
     .like("key", "offering:%");
   if (error) throw new Error(error.message);
   const settings = new Map(data.map((row) => [row.key, row.value]));
+  const { readPreorderSettingsFromDb } = await import("./preorders.functions");
+  const campaign = decemberOffering(PRODUCTS);
+  if (!(await readPreorderSettingsFromDb()).isActive) {
+    settings.delete(offerKey(campaign.productId, campaign.optionId));
+  }
   return PRODUCTS.map((product) => ({
     ...product,
     options: product.options.map((option) => {
@@ -35,23 +40,23 @@ export const getCatalog = createServerFn({ method: "GET" }).handler(async () => 
   }));
 });
 
-export const saveOffering = createServerFn({ method: "POST" })
-  .inputValidator(
-    offer.extend({ passcode: z.string(), productId: z.string(), optionId: z.string() }),
-  )
+export const getFlashSaleDraft = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ passcode: z.string() }))
   .handler(async ({ data }) => {
     await checkOwner(data.passcode);
-    if (!PRODUCTS.find((p) => p.id === data.productId)?.options.some((o) => o.id === data.optionId))
-      throw new Error("Unknown offering");
+    const base = decemberOffering(PRODUCTS);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await supabaseAdmin
+    const { data: row, error } = await supabaseAdmin
       .from("app_settings")
-      .upsert({
-        key: offerKey(data.productId, data.optionId),
-        value: JSON.stringify(offer.parse(data)),
-        updated_at: new Date().toISOString(),
-      });
+      .select("value")
+      .eq("key", offerKey(base.productId, base.optionId))
+      .maybeSingle();
     if (error) throw new Error(error.message);
+    const saved = row ? offer.parse(JSON.parse(row.value)) : base;
+    return {
+      label: saved.label === base.label ? "Broiler Flash Sale" : saved.label,
+      price: saved.price,
+    };
   });
 
 export const getFollowUp = createServerFn({ method: "POST" })

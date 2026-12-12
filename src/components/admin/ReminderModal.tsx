@@ -58,17 +58,17 @@ function StandardReminderModal({
         {
           id: "preorder_balance",
           title: "💳 Payment Completion Reminder",
-          text: `Hi ${firstName}, warm greetings from Dignity Agro Farms! This is a quick reminder regarding your December Pre-Order (${orderCode || "DEC-XXXX"}).\n\nTotal: ₦${(totalAmount || 0).toLocaleString()}\nAmount Paid: ₦${(amountPaid || 0).toLocaleString()}\nOutstanding Balance: ₦${(balance || 0).toLocaleString()}\n\nPayment Account: Moniepoint MFB · 4006179439 (Dignity Agro Farms Limited). Please complete your payment to secure your order delivery.`,
+          text: `Hi ${firstName}, warm greetings from Dignity Agro Farms! This is a quick reminder regarding your reservation (${orderCode || "DEC-XXXX"}).\n\nTotal: ₦${(totalAmount || 0).toLocaleString()}\nAmount Paid: ₦${(amountPaid || 0).toLocaleString()}\nOutstanding Balance: ₦${(balance || 0).toLocaleString()}\n\nPayment Account: Moniepoint MFB · 4006179439 (Dignity Agro Farms Limited). Please complete your payment to secure your order delivery.`,
         },
         {
           id: "preorder_intact",
           title: "🎄 Order Intact & Reserved Notice",
-          text: `Hi ${firstName}, your December Pre-Order (${orderCode || "DEC-XXXX"}) at Dignity Agro Farms is active and intact! We are preparing your fresh farm birds for December delivery. Thank you for choosing us!`,
+          text: `Hi ${firstName}, your reservation (${orderCode || "DEC-XXXX"}) at Dignity Agro Farms is active and intact! We are preparing your fresh farm birds for delivery. Thank you for choosing us!`,
         },
         {
           id: "preorder_custom",
           title: "💬 Custom Pre-Order Message",
-          text: `Hi ${firstName}, this is Dignity Agro Farms regarding your December Pre-Order ${orderCode || ""}. `,
+          text: `Hi ${firstName}, this is Dignity Agro Farms regarding your reservation ${orderCode || ""}. `,
         },
       ];
     }
@@ -107,8 +107,8 @@ function StandardReminderModal({
     return [
       {
         id: "lead_december_promo",
-        title: "🎄 December Pre-Order Slots Open",
-        text: `Hi ${firstName}, greetings from Dignity Agro Farms! December Pre-Orders for fresh broiler chickens and table eggs in Owerri are now open. Lock in your farm prices today at dignityagrofarms.com or reply to order directly!`,
+        title: "Broiler Flash Sale",
+        text: `Hi ${firstName}, greetings from Dignity Agro Farms! See our broiler flash sale in Owerri. Lock in your farm prices today at dignityagrofarms.com or reply to order directly!`,
       },
       {
         id: "lead_followup",

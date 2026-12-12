@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { SiteLayout } from "@/components/site/Layout";
 import {
   createPreorder,
   submitPreorderPayment,
@@ -16,7 +15,6 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronUp,
-  Phone,
   Loader2,
 } from "lucide-react";
 
@@ -68,8 +66,6 @@ const RESERVATION_OPTIONS: {
   type: ReservationType;
   title: string;
   amount: string;
-  badge: string;
-  badgeColor: string;
   desc: string;
   warning?: string;
 }[] = [
@@ -77,36 +73,22 @@ const RESERVATION_OPTIONS: {
     type: "slot_reserved",
     title: "Reserve with a deposit",
     amount: "Min. ₦3,500 deposit",
-    badge: "SLOT RESERVED",
-    badgeColor: "bg-amber-100 text-amber-800",
-    desc: "Pay at least ₦3,500 to secure your December slot. You can pay more to reduce your remaining balance. Your deposit always counts toward your total.",
+    desc: "Pay at least ₦3,500 to secure your reservation. You can pay more to reduce your remaining balance. Your deposit always counts toward your total.",
   },
   {
     type: "free_reservation",
     title: "Reserve for Free",
     amount: "No payment now",
-    badge: "FREE RESERVATION",
-    badgeColor: "bg-sky-100 text-sky-800",
     desc: "Reserve without payment. You will need to complete payment before delivery.",
     warning: "Free reservations are NOT guaranteed until payment is made.",
   },
   {
     type: "outright",
-    title: "Pay Outrightly",
+    title: "Pay in full",
     amount: "Full payment",
-    badge: "FULLY PAID",
-    badgeColor: "bg-emerald-100 text-emerald-800",
     desc: "Pay the full amount of your order immediately. Your slot will be fully secured and marked as Paid.",
   },
 ];
-
-const DECEMBER_DELIVERY_DATES = Array.from({ length: 25 }, (_, i) => {
-  const day = String(i + 1).padStart(2, "0");
-  return {
-    value: `2026-12-${day}`,
-    label: `Dec ${i + 1}, 2026`,
-  };
-});
 
 type Step = "form" | "success" | "payment_submitted" | "lookup";
 
@@ -339,7 +321,6 @@ export function DecemberPreorderForm({
     email: "",
     state: "",
     address: "",
-    product: "",
     qty: "1",
     notes: "",
     deliveryDate: "",
@@ -367,9 +348,8 @@ export function DecemberPreorderForm({
   const [showPaymentHistory, setShowPaymentHistory] = useState(false);
 
   const offering = step === "success" && reservedOffering ? reservedOffering : activeOffering;
-  const selectedProduct = form.product === offering.label ? offering : undefined;
   const qty = Math.max(1, parseInt(form.qty) || 1);
-  const unitPrice = selectedProduct?.price ?? 0;
+  const unitPrice = offering.price;
   const totalAmount = unitPrice * qty;
   const parsedCustomDeposit = parseInt(customDeposit.replace(/[^0-9]/g, "")) || 0;
   const minDeposit = Math.min(totalAmount, SLOT_FEE * qty);
@@ -382,14 +362,14 @@ export function DecemberPreorderForm({
 
   useEffect(() => {
     onStateChange?.({
-      product: form.product,
+      product: offering.label,
       zone: form.state,
       qty,
       totalAmount,
       depositAmount,
       reservationType,
     });
-  }, [form.product, form.state, qty, totalAmount, depositAmount, reservationType, onStateChange]);
+  }, [offering.label, form.state, qty, totalAmount, depositAmount, reservationType, onStateChange]);
 
   const set =
     (k: keyof typeof form) =>
@@ -399,10 +379,6 @@ export function DecemberPreorderForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (!selectedProduct) {
-      setError("Please select a product.");
-      return;
-    }
     if (totalAmount < 1000 && reservationType !== "free_reservation") {
       setError("Please select a valid product and quantity.");
       return;
@@ -415,7 +391,7 @@ export function DecemberPreorderForm({
           phone: form.phone,
           email: form.email || "",
           address: `${form.state} - ${form.address}`,
-          product: form.product,
+          product: offering.label,
           productId: offering.productId,
           optionId: offering.optionId,
           quantity: qty,
@@ -441,10 +417,10 @@ export function DecemberPreorderForm({
           /* ignore parse error */
         }
       }
-      if (msg.startsWith("The offering changed")) {
+      if (msg.startsWith("The flash sale changed")) {
         await router.invalidate();
-        setForm((current) => ({ ...current, product: "" }));
-        msg = "The offering changed. Select it again to confirm the current price.";
+
+        msg = "The flash sale changed. Review the new price and submit again.";
       }
       setError(msg);
     } finally {
@@ -509,7 +485,7 @@ export function DecemberPreorderForm({
           // Small delay to let navigation settle, then we can't pre-fill directly
           // so show helpful message instead
           setLookupError(
-            `"${code}" is a regular order (not a December pre-order). Please use the main Track Order page to view it.`,
+            `"${code}" is a regular order (not a flash sale reservation). Please use the main Track Order page to view it.`,
           );
         } else {
           setLookupError("No order found with that code. Please check and try again.");
@@ -535,36 +511,17 @@ export function DecemberPreorderForm({
 
   return (
     <div className="w-full">
-      {/* Hero */}
-      <div className="rounded-3xl bg-gradient-to-br from-[#0F3D24] via-[#134a2c] to-[#1a5c38] p-8 text-white text-center shadow-lg mb-8">
-        <span className="inline-block rounded-full bg-[#3F8F3F]/30 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-[#a8e6a8]">
-          Limited Slots Available
-        </span>
-        <h1 className="mt-4 font-display text-3xl font-bold sm:text-4xl">
-          December Pre-Order Sales
-        </h1>
-        <p className="mt-4 text-sm text-white/80 max-w-2xl mx-auto">
-          Secure your December order early and enjoy a smooth and convenient ordering experience
-          with Dignity Agro Farms.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <button
-            onClick={() => setStep("form")}
-            className={`rounded-full px-5 py-2.5 text-sm font-semibold transition ${step === "form" || step === "success" || step === "payment_submitted" ? "bg-white text-[#0F3D24]" : "bg-white/15 text-white hover:bg-white/25"}`}
-          >
-            Place Pre-Order
-          </button>
-          <button
-            onClick={() => {
-              setStep("lookup");
-              setLookupResult(null);
-              setLookupError(null);
-            }}
-            className={`rounded-full px-5 py-2.5 text-sm font-semibold transition ${step === "lookup" ? "bg-white text-[#0F3D24]" : "bg-white/15 text-white hover:bg-white/25"}`}
-          >
-            Track My Order
-          </button>
-        </div>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[#0F3D24]/10 pb-3">
+        <h2 className="font-display text-xl font-semibold text-[#0F3D24]">
+          {step === "lookup" ? "Track a flash sale order" : "Flash sale checkout"}
+        </h2>
+        <button type="button" className="text-sm font-semibold text-[#285438] underline underline-offset-4"
+          onClick={() => {
+            if (step === "lookup") setStep("form");
+            else { setStep("lookup"); setLookupResult(null); setLookupError(null); }
+          }}>
+          {step === "lookup" ? "Place an order" : "Track an order"}
+        </button>
       </div>
 
       <div className="mx-auto w-full">
@@ -574,23 +531,19 @@ export function DecemberPreorderForm({
             {/* Option Selection */}
             <div className="mb-8">
               <h2 className="mb-4 text-lg font-semibold text-[#0F3D24]">
-                Choose your reservation option
+                How would you like to reserve?
               </h2>
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-2 sm:grid-cols-3">
                 {RESERVATION_OPTIONS.map((opt) => (
                   <button
                     key={opt.type}
                     type="button"
+                    aria-pressed={reservationType === opt.type}
                     onClick={() => setReservationType(opt.type)}
                     className={`rounded-2xl border-2 p-4 text-left transition ${reservationType === opt.type ? "border-[#3F8F3F] bg-[#3F8F3F]/5" : "border-[#0F3D24]/10 hover:border-[#3F8F3F]/40"}`}
                   >
-                    <span
-                      className={`inline-block rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${opt.badgeColor}`}
-                    >
-                      {opt.badge}
-                    </span>
-                    <p className="mt-2 text-sm font-semibold text-[#0F3D24]">{opt.title}</p>
-                    <p className="mt-1 text-xs text-[#0F3D24]/60">{opt.amount}</p>
+                    <p className="text-sm font-semibold text-[#0F3D24]">{opt.title}</p>
+                    <p className="mt-1 text-xs text-[#0F3D24]/70">{opt.amount}</p>
                     {opt.warning && (
                       <p className="mt-2 text-[11px] text-amber-700 font-medium">{opt.warning}</p>
                     )}
@@ -604,7 +557,7 @@ export function DecemberPreorderForm({
 
             <form
               onSubmit={handleSubmit}
-              className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-[#0F3D24]/8 sm:p-8"
+              className="border-t border-[#0F3D24]/10 pt-5"
             >
               <h2 className="mb-6 text-xl font-semibold text-[#0F3D24]">Your details</h2>
               <div className="space-y-4">
@@ -689,20 +642,8 @@ export function DecemberPreorderForm({
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-[#0F3D24]">
-                    Product *
-                  </label>
-                  <select
-                    required
-                    value={form.product}
-                    onChange={set("product")}
-                    className="w-full rounded-xl border border-[#0F3D24]/15 px-4 py-3 text-sm outline-none focus:border-[#3F8F3F] bg-white"
-                  >
-                    <option value="">Select a product</option>
-                    <option value={offering.label}>
-                      {offering.label} — {naira(offering.price)} each
-                    </option>
-                  </select>
+                  <p className="font-semibold">{offering.label}</p>
+                  <p>{naira(offering.price)} per bird</p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
@@ -721,20 +662,11 @@ export function DecemberPreorderForm({
                   </div>
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-[#0F3D24]">
-                      Preferred delivery date (Dec 1st – 25th) *
+                      Preferred delivery date
                     </label>
-                    <select
-                      value={form.deliveryDate}
-                      onChange={set("deliveryDate")}
-                      className="w-full rounded-xl border border-[#0F3D24]/15 px-4 py-3 text-sm outline-none focus:border-[#3F8F3F] bg-white font-medium text-[#0F3D24]"
-                    >
-                      <option value="">Select Date (Dec 1st – 25th)</option>
-                      {DECEMBER_DELIVERY_DATES.map((d) => (
-                        <option key={d.value} value={d.value}>
-                          {d.label}
-                        </option>
-                      ))}
-                    </select>
+                    <input type="date" value={form.deliveryDate} onChange={set("deliveryDate")}
+                      className="w-full rounded-xl border px-3 py-2" />
+
                   </div>
                 </div>
                 <div>
@@ -752,12 +684,11 @@ export function DecemberPreorderForm({
               </div>
 
               {/* Order Summary */}
-              {selectedProduct && (
                 <div className="mt-6 rounded-2xl bg-[#F7F5F0] p-4 text-sm ring-1 ring-[#0F3D24]/8">
                   <p className="mb-3 font-semibold text-[#0F3D24]">Order summary</p>
                   <div className="space-y-1.5 text-[#0F3D24]/80">
                     <div className="flex justify-between">
-                      <span>{form.product}</span>
+                      <span>{offering.label}</span>
                       <span>
                         {naira(unitPrice)} × {qty}
                       </span>
@@ -797,9 +728,8 @@ export function DecemberPreorderForm({
                     )}
                   </div>
                 </div>
-              )}
 
-              {reservationType === "slot_reserved" && selectedProduct && (
+              {reservationType === "slot_reserved" && (
                 <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-4">
                   <label className="mb-1.5 block text-sm font-semibold text-amber-800">
                     Pay more than the minimum? (Optional)
@@ -848,7 +778,7 @@ export function DecemberPreorderForm({
                     >
                       Order Policy & Terms of Service
                     </a>{" "}
-                    (Fulfillment window Dec 1st–25th, deposits reserve batch slots).
+                    (Deposits reserve your birds).
                   </span>
                 </label>
               </div>
@@ -874,7 +804,7 @@ export function DecemberPreorderForm({
 
         {/* ── SUCCESS + PAYMENT INSTRUCTIONS ── */}
         {step === "success" && createdCode && (
-          <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-[#0F3D24]/8 sm:p-8">
+          <div className="border-t border-[#0F3D24]/10 pt-5">
             <div className="mb-6 flex items-start gap-3">
               <CheckCircle2 className="mt-0.5 shrink-0 text-emerald-500" size={32} />
               <div>
@@ -898,7 +828,7 @@ export function DecemberPreorderForm({
                 <AlertTriangle size={16} className="inline mr-1.5" />
                 <strong>Important:</strong> Your slot has been received but is{" "}
                 <strong>NOT guaranteed</strong> until payment is made. Please complete payment as
-                soon as possible to secure your December order.
+                soon as possible to secure your flash sale order.
               </div>
             )}
 
@@ -960,7 +890,7 @@ export function DecemberPreorderForm({
 
             <div className="flex flex-wrap gap-3">
               <Link
-                to="/december-preorder"
+                to="/flash-sale"
                 onClick={() => {
                   setStep("lookup");
                   setLookupCode(createdCode);
@@ -1023,7 +953,7 @@ export function DecemberPreorderForm({
                 return (
                   <div className="space-y-4">
                     {/* Order Card */}
-                    <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-[#0F3D24]/8 sm:p-8">
+                    <div className="border-t border-[#0F3D24]/10 pt-5">
                       <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
                         <div>
                           <p className="text-xs font-bold uppercase tracking-widest text-[#0F3D24]/50">
@@ -1240,20 +1170,7 @@ export function DecemberPreorderForm({
         )}
       </div>
 
-      {/* Contact CTA */}
-      <section className="bg-[#F7F5F0] py-10">
-        <div className="mx-auto max-w-3xl px-4 text-center sm:px-6">
-          <p className="text-sm text-[#0F3D24]/70">
-            Need help with your order? Call or WhatsApp us directly.
-          </p>
-          <a
-            href="tel:+2348167099492"
-            className="mt-3 inline-flex items-center gap-2 rounded-full bg-[#0F3D24] px-6 py-3 text-sm font-semibold text-white hover:bg-[#134a2c] transition"
-          >
-            <Phone size={15} /> 08167099492
-          </a>
-        </div>
-      </section>
+
     </div>
   );
 }

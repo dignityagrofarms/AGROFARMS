@@ -1,6 +1,6 @@
-ALTER TABLE public.preorders ADD COLUMN product_id text, ADD COLUMN option_id text;
+ALTER TABLE public.preorders ADD COLUMN IF NOT EXISTS product_id text, ADD COLUMN IF NOT EXISTS option_id text;
 
-CREATE FUNCTION public.is_bird_offering(product_id text, legacy_label text)
+CREATE OR REPLACE FUNCTION public.is_bird_offering(product_id text, legacy_label text)
 RETURNS boolean LANGUAGE sql IMMUTABLE AS $$
  SELECT CASE WHEN product_id IS NOT NULL THEN product_id IN ('live', 'dressed')
  ELSE legacy_label ~* '(bird|broiler|chicken|hen|layer|cockerel)' AND legacy_label !~* '(egg|crate|manure)' END;
@@ -63,7 +63,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
    SELECT sum(quantity) sold
    FROM public.preorders
    WHERE batch_id = b.id
-     AND (delivery_status = 'delivered' OR (payment_status::text = 'approved' AND delivery_status NOT IN ('cancelled')))
+     AND (delivery_status = 'delivered' OR (payment_status::text = 'approved' AND delivery_status::text <> 'cancelled'))
      AND public.is_bird_offering(product_id, product)
  ) p ON true
  LEFT JOIN LATERAL (

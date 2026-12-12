@@ -4,6 +4,8 @@ import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
+  ArrowDown,
+  Zap,
   CheckCircle2,
   PhoneCall,
   ShoppingBag,
@@ -26,7 +28,10 @@ import { decemberOffering } from "@/lib/products";
 import { DecemberPreorderForm } from "@/components/DecemberPreorderForm";
 
 export const Route = createFileRoute("/order")({
-  loader: () => getCatalog(),
+  loader: async () => {
+    const [catalog, saleSettings] = await Promise.all([getCatalog(), getPreorderSettings()]);
+    return { catalog, saleSettings };
+  },
   head: () => ({
     meta: [
       { title: "Checkout & Place Order | Dignity Agro Farms" },
@@ -46,9 +51,9 @@ export const Route = createFileRoute("/order")({
     ],
     links: [{ rel: "canonical", href: "/order" }],
   }),
-  validateSearch: (search: Record<string, unknown>): { mode?: "now" | "preorder" | "december" } => {
+  validateSearch: (search: Record<string, unknown>): { mode?: "now" | "preorder" | "flash-sale" } => {
     return {
-      mode: (search.mode as "now" | "preorder" | "december") || undefined,
+      mode: search.mode === "december" ? "flash-sale" : (search.mode as "now" | "preorder" | "flash-sale") || undefined,
     };
   },
   component: OrderPage,
@@ -82,7 +87,8 @@ const naira = (n: number) => "\u20a6" + n.toLocaleString("en-NG");
 
 function OrderPage() {
   const router = useRouter();
-  const liveCatalog = Route.useLoaderData();
+  const { catalog: liveCatalog, saleSettings } = Route.useLoaderData();
+  const navigate = Route.useNavigate();
   const [placedCatalog, setPlacedCatalog] = useState<typeof liveCatalog | null>(null);
   const catalog = placedCatalog ?? liveCatalog;
   const [productId, setProductId] = useState(catalog[0].id);
@@ -96,7 +102,8 @@ function OrderPage() {
   const [town, setTown] = useState(OWERRI_TOWNS[0]!);
   const zone: "owerri" | "outside" = town === OUTSIDE_TOWN ? "outside" : "owerri";
   const search = Route.useSearch();
-  const [mode, setMode] = useState<"now" | "preorder" | "december">(search.mode || "now");
+  const setMode = (mode: "now" | "preorder" | "flash-sale") =>
+    navigate({ search: { mode }, replace: true, resetScroll: false });
   const [decState, setDecState] = useState<any>(null);
   const [preorderDate, setPreorderDate] = useState("");
   const [form, setForm] = useState({ name: "", phone: "", address: "", notes: "" });
@@ -122,16 +129,13 @@ function OrderPage() {
   const preorderSettingsQuery = useQuery({
     queryKey: ["preorder-settings"],
     queryFn: () => getPreorderSettingsFn(),
+    initialData: saleSettings,
     staleTime: 15000,
     refetchInterval: 30000,
   });
-  const preorderActive = preorderSettingsQuery.data ? preorderSettingsQuery.data.isActive : true;
-
-  useEffect(() => {
-    if (!preorderActive && (mode === "preorder" || mode === "december")) {
-      setMode("now");
-    }
-  }, [preorderActive, mode]);
+  const preorderActive = preorderSettingsQuery.data.isActive;
+  const mode = preorderActive ? search.mode || "now" : "now";
+  const sale = decemberOffering(catalog);
 
   const product = useMemo(() => catalog.find((p) => p.id === productId)!, [catalog, productId]);
   const option = product.options[Math.min(optionIdx, product.options.length - 1)];
@@ -332,23 +336,31 @@ function OrderPage() {
 
   return (
     <SiteLayout>
-      <section className="bg-[#0F3D24] py-16 text-white">
-        <div className="mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
-          <span className="text-xs font-semibold uppercase tracking-[0.25em] text-[#a8e6a8]">
-            Place an Order
-          </span>
-          <h1 className="mt-4 text-4xl font-semibold sm:text-5xl">
-            Pick your product. See your price.
-          </h1>
-          <p className="mt-4 text-lg text-white/80">
-            Choose a product, select the Kg or pack size, add your delivery details, and your total
-            shows instantly. Minimum order {naira(MIN_ORDER_SUBTOTAL)}.
-          </p>
-        </div>
+      <section className="mx-auto max-w-7xl px-4 pt-5 sm:px-6 sm:pt-8 lg:px-8">
+        {preorderActive && !sent ? (
+          <div className="relative isolate overflow-hidden rounded-3xl bg-[#0F3D24] text-white">
+            <img src="/assets/live-broiler.jpg" alt="" fetchPriority="high"
+              className="absolute inset-y-0 right-0 -z-20 h-full w-2/3 object-cover object-center [mask-image:linear-gradient(to_right,transparent,black_24%)] sm:w-1/2" />
+            <div className="absolute inset-0 -z-10 bg-gradient-to-r from-[#103d28] via-[#103d28]/95 to-[#103d28]/20 sm:via-[#103d28]/90 sm:to-transparent" />
+            <div className="max-w-xl p-5 sm:p-8 lg:max-w-2xl lg:px-10">
+              <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#d5edaa]">
+                <Zap size={15} aria-hidden="true" /> Flash sale · 3 kg live broiler
+              </p>
+              <h1 className="mt-2 max-w-[22ch] break-words font-display text-3xl font-semibold leading-tight sm:text-4xl">
+                {sale.label}
+              </h1>
+              <p className="mt-2 text-sm text-white/90"><strong className="text-xl text-white">{naira(sale.price)}</strong> per bird</p>
+              <Link to="/order" search={{ mode: "flash-sale" }} hash="checkout"
+                onClick={() => document.getElementById("checkout")?.scrollIntoView()}
+                className="mt-4 inline-flex items-center gap-2 rounded-full bg-[#d5edaa] px-5 py-2.5 text-sm font-bold text-[#103d28] hover:bg-white focus-visible:outline-offset-4">
+                Order flash sale <ArrowDown size={15} aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        ) : <h1 className="font-display text-3xl font-semibold text-[#0F3D24]">Place an order</h1>}
       </section>
-
-      <section className="mx-auto grid max-w-7xl gap-8 px-4 py-14 sm:px-6 lg:grid-cols-[1.4fr_1fr] lg:px-8">
-        <div className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-[#0F3D24]/5 sm:p-8">
+      <section id="checkout" className="mx-auto grid max-w-7xl scroll-mt-28 gap-5 px-4 py-5 sm:px-6 sm:py-8 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:px-8">
+        <div className="min-w-0 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-[#0F3D24]/10 sm:p-7">
           {sent ? (
             <div className="py-10 text-center">
               <CheckCircle2 className="mx-auto text-[#3F8F3F]" size={56} />
@@ -510,58 +522,56 @@ function OrderPage() {
             <div className="space-y-6">
               <div>
                 <div className="text-xs font-semibold uppercase tracking-wider text-[#3F8F3F]">
-                  When do you need it?
+                  Choose your order type
                 </div>
                 <div
-                  className={`mt-3 grid gap-2 ${preorderActive ? "sm:grid-cols-3" : "sm:grid-cols-1"}`}
+                  className={`mt-3 grid gap-1.5 ${preorderActive ? "grid-cols-3" : ""}`}
                 >
                   <button
                     type="button"
+                    aria-pressed={mode === "now"}
                     onClick={() => setMode("now")}
-                    className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-left text-sm font-semibold transition ${
+                    className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border px-1 py-2.5 text-center text-xs font-semibold transition sm:flex-row sm:text-sm ${
                       mode === "now"
                         ? "border-[#3F8F3F] bg-[#3F8F3F]/10"
                         : "border-[#0F3D24]/15 hover:border-[#3F8F3F]"
                     }`}
                   >
-                    <Truck size={16} /> Deliver now (quick)
+                    <Truck size={16} /> Standard order
                   </button>
                   {preorderActive && (
                     <>
                       <button
                         type="button"
+                        aria-pressed={mode === "preorder"}
                         onClick={() => setMode("preorder")}
-                        className={`flex items-center gap-2 rounded-2xl border px-4 py-3 text-left text-sm font-semibold transition ${
+                        className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border px-1 py-2.5 text-center text-xs font-semibold transition sm:flex-row sm:text-sm ${
                           mode === "preorder"
                             ? "border-[#3F8F3F] bg-[#3F8F3F]/10"
                             : "border-[#0F3D24]/15 hover:border-[#3F8F3F]"
                         }`}
                       >
-                        <CalendarClock size={16} /> Pre-order later
+                        <CalendarClock size={16} /> Scheduled order
                       </button>
                       <button
                         type="button"
-                        onClick={() => setMode("december")}
-                        className={`flex items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-center text-sm font-bold uppercase tracking-wider transition ${
-                          mode === "december"
-                            ? "border-red-600 bg-red-600 text-white"
-                            : "border-red-500/30 bg-red-50 text-red-700 hover:bg-red-100"
+                        aria-pressed={mode === "flash-sale"}
+                        onClick={() => setMode("flash-sale")}
+                        className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border px-1 py-2.5 text-xs font-bold transition sm:flex-row sm:text-sm ${
+                          mode === "flash-sale"
+                            ? "border-[#0F3D24] bg-[#0F3D24] text-white"
+                            : "border-[#629044]/35 bg-[#eff6e7] text-[#285438] hover:bg-[#e4efd8]"
                         }`}
                       >
-                        🎄 December Pre-order
+                        <Zap size={16} aria-hidden="true" /> Flash Sale
                       </button>
                     </>
                   )}
                 </div>
               </div>
 
-              {mode === "december" ? (
-                <div className="-mx-6 sm:-mx-8">
-                  <DecemberPreorderForm
-                    offering={decemberOffering(catalog)}
-                    onStateChange={setDecState}
-                  />
-                </div>
+              {mode === "flash-sale" ? (
+                <DecemberPreorderForm offering={sale} onStateChange={setDecState} />
               ) : (
                 <form onSubmit={submit} className="space-y-6">
                   {mode === "preorder" && (
@@ -833,10 +843,10 @@ function OrderPage() {
             Order summary
           </p>
           <div className="mt-4 space-y-3 text-sm">
-            {mode === "december" && decState ? (
+            {mode === "flash-sale" && decState ? (
               <>
                 <Row label="Product" value={decState.product || "Select a product"} />
-                <Row label="Type" value="December Pre-order" />
+                <Row label="Type" value="Flash Sale" />
                 <Row label="Quantity" value={decState.qty || "0"} />
                 <Row label="Subtotal" value={naira(decState.totalAmount || 0)} />
                 <Row label="Location" value={decState.zone || "Select an area"} />
@@ -877,10 +887,10 @@ function OrderPage() {
           </div>
           <div className="mt-5 flex items-end justify-between border-t border-white/15 pt-5">
             <span className="text-sm uppercase tracking-wider text-[#a8e6a8]">
-              {mode === "december" ? "Pay Now" : "Total"}
+              {mode === "flash-sale" ? "Pay Now" : "Total"}
             </span>
             <span className="font-display text-3xl font-semibold">
-              {mode === "december" && decState ? naira(decState.depositAmount || 0) : naira(total)}
+              {mode === "flash-sale" && decState ? naira(decState.depositAmount || 0) : naira(total)}
             </span>
           </div>
           <div className="mt-6 rounded-2xl bg-white/5 p-4 text-sm ring-1 ring-white/10">
@@ -893,7 +903,7 @@ function OrderPage() {
             </a>
             <p className="mt-3 text-white/70">
               Quick delivery within Owerri town. Live birds are weighed in your presence at pickup.
-              Minimum order {naira(MIN_ORDER_SUBTOTAL)}.
+              {mode !== "flash-sale" && `Minimum order ${naira(MIN_ORDER_SUBTOTAL)}.`}
             </p>
           </div>
           <Link
@@ -912,7 +922,7 @@ function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-start justify-between gap-4">
       <span className="text-white/60">{label}</span>
-      <span className="text-right font-semibold">{value}</span>
+      <span className="min-w-0 break-words text-right font-semibold">{value}</span>
     </div>
   );
 }
